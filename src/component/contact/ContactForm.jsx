@@ -57,12 +57,25 @@ const ContactForm = () => {
         body: JSON.stringify(form),
       });
 
-      const result = await response.json();
+      const rawText = await response.text();
+      let result = {};
+      if (rawText) {
+        try {
+          result = JSON.parse(rawText);
+        } catch {
+          result = {};
+        }
+      }
+
       if (response.ok) {
-        setStatus({ loading: false, success: result.message, error: null });
+        setStatus({
+          loading: false,
+          success: result.message || 'Thank you! Your message has been sent successfully.',
+          error: null,
+        });
         setForm({ name: '', email: '', subject: '', phone: '', message: '' });
       } else {
-        throw new Error(result.error || 'Something went wrong.');
+        throw new Error(result.error || 'Unable to send message right now. Please try again later.');
       }
     } catch (error) {
       setStatus({ loading: false, success: null, error: error.message });
