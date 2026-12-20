@@ -8,17 +8,15 @@ import HomeCustomerReviews from '../component/home/HomeCustomerReviews';
 import Footer from '../component/shared/Footer';
 import HomePremiumAccessories from '../component/home/HomePremiumAccessories';
 import { PING_API_URL } from '../config/config';
-import axios from 'axios';
 import ParallaxShowcase from '../component/others/ParallaxShowcase';
 
 const HomePage = () => {
   useEffect(() => {
     const pingServer = async () => {
       try {
-        await axios.get(`${PING_API_URL}`);
-        console.log('Server ping successful');
-      } catch (error) {
-        console.error('Ping failed:', error.message);
+        await fetch(`${PING_API_URL}`, { mode: 'no-cors' });
+      } catch {
+        // Optional keep-alive ping; ignore when external backend is unreachable
       }
     };
 

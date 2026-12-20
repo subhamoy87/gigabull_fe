@@ -4,7 +4,7 @@ import { ADMIN_CONFIG } from '../data/AdminConfig.js';
 import { logoWithTextImg } from '../assets/shared';
 // import { RCMCCertificate, BrochureGigabull2025 } from '../assets/pdfs'; // Local PDF fallback import (disabled)
 import { ADMIN_LOGIN_API_URL, ADMIN_CHANGE_PASSWORD_API_URL, PRODUCTS_API_URL, SAVE_PRODUCTS_API_URL, DOCUMENTS_API_URL, SAVE_DOCUMENTS_API_URL } from '../config/config.js';
-import { getIDBItem, setIDBItem } from '../utils/idbStorage';
+import { getIDBItem, setIDBItem, deleteIDBItem } from '../utils/idbStorage';
 import { supabase, isSupabaseConfigured, getSupabaseStorageUrl } from '../config/supabaseClient';
 
 const SiteDataContext = createContext();
@@ -169,9 +169,32 @@ export const SiteDataProvider = ({ children }) => {
     };
   }, []);
 
-  // Load IndexedDB documents on mount
+  // Load IndexedDB documents & products on mount (and migrate legacy localStorage products)
   useEffect(() => {
-    const loadIDBDocuments = async () => {
+    const loadIDBData = async () => {
+      try {
+        const storedIDBProducts = await getIDBItem('gigabull_products');
+        if (Array.isArray(storedIDBProducts) && storedIDBProducts.length > 0) {
+          setProductsData(storedIDBProducts);
+        } else {
+          const legacyProducts = localStorage.getItem('gigabull_products');
+          if (legacyProducts) {
+            try {
+              const parsed = JSON.parse(legacyProducts);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                await setIDBItem('gigabull_products', parsed);
+                setProductsData(parsed);
+              }
+            } catch {
+              // Ignore malformed legacy entry
+            }
+          }
+        }
+        localStorage.removeItem('gigabull_products');
+      } catch (err) {
+        console.warn('Error loading IDB products:', err);
+      }
+
       try {
         const certName = await getIDBItem('certificateName');
         const certUrl = await getIDBItem('certificateUrl');
@@ -191,7 +214,7 @@ export const SiteDataProvider = ({ children }) => {
         console.warn('Error loading IDB documents:', err);
       }
     };
-    loadIDBDocuments();
+    loadIDBData();
   }, []);
 
   // Fetch server documents on component mount
@@ -230,18 +253,17 @@ export const SiteDataProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('gigabull_products', JSON.stringify(productsData));
-    } catch (e) {
-      console.error('Error saving products data', e);
-    }
+    if (productsData === defaultProductsData) return;
+    setIDBItem('gigabull_products', productsData).catch((e) => {
+      console.warn('Error saving products data to IndexedDB:', e);
+    });
   }, [productsData]);
 
   useEffect(() => {
     try {
       localStorage.setItem('gigabull_company', JSON.stringify(company));
     } catch (e) {
-      console.error('Error saving company data', e);
+      console.warn('Could not persist company data to localStorage:', e);
     }
   }, [company]);
 
@@ -249,7 +271,7 @@ export const SiteDataProvider = ({ children }) => {
     try {
       localStorage.setItem('gigabull_documents_meta', JSON.stringify(documents));
     } catch (e) {
-      console.error('Error saving documents meta', e);
+      console.warn('Could not persist documents meta to localStorage:', e);
     }
     try {
       if (documents.certificateName) {
@@ -692,6 +714,7 @@ export const SiteDataProvider = ({ children }) => {
   const resetToDefaults = () => {
     if (window.confirm('Are you sure you want to reset all site data, products, and documents to defaults?')) {
       localStorage.removeItem('gigabull_products');
+      deleteIDBItem('gigabull_products').catch(() => {});
       localStorage.removeItem('gigabull_company');
       localStorage.removeItem('gigabull_contact');
       localStorage.removeItem('gigabull_page_content');
