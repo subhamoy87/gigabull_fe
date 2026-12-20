@@ -47,6 +47,8 @@ const AdminDashboard = () => {
     updateCompany,
     updateDocuments,
     uploadPdfToSupabase,
+    uploadImageToSupabase,
+    deleteStorageImagesByUrl,
     resetToDefaults,
     exportData,
     importData,
@@ -398,50 +400,55 @@ const AdminDashboard = () => {
       })
     );
 
-    // Save uploaded Base64 images directly to target category folder on disk
+    // Upload new base64 WebP images directly to Supabase Storage (site-documents/product-images)
+    // matching the migration folder layout: product-images/<category>/<slug>-<idx>-<suffix>.webp
     const hasBase64Images = processedImages.some(
       (img) => typeof img === 'string' && img.startsWith('data:image/')
     );
 
     if (hasBase64Images) {
-      try {
-        const res = await fetch('/api/save-product-images', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            category: productForm.category,
-            slug: generatedSlug,
-            model_no: productForm.details?.model_no || '',
-            color: productForm.details?.color || '',
-            images: processedImages,
-          }),
-        });
-        const data = await res.json();
-        if (data.success && Array.isArray(data.savedImages)) {
-          processedImages = data.savedImages;
-        }
-      } catch (err) {
-        console.warn('Dev API image save note:', err);
+      const resolveCategoryFolder = (category) => {
+        const c = String(category || '').toLowerCase();
+        if (c.includes('women')) return 'womens';
+        if (c.includes('accessor')) return 'accessories';
+        if (c.includes('men')) return 'mens';
+        return c.replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'general';
+      };
+
+      const safeSlug = generatedSlug
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 80) || 'product';
+      const catFolder = resolveCategoryFolder(productForm.category);
+      const versionTag = Date.now().toString(36);
+
+      processedImages = await Promise.all(
+        processedImages.map(async (img, idx) => {
+          if (typeof img === 'string' && img.startsWith('data:image/')) {
+            const storagePath = `product-images/${catFolder}/${safeSlug}-${idx + 1}-${versionTag}.webp`;
+            const uploadedUrl = await uploadImageToSupabase(img, storagePath);
+            return uploadedUrl || img;
+          }
+          return img;
+        })
+      );
+
+      // Ensure product images are stored only in Supabase Storage — never fall back to base64 in Postgres
+      const failedUpload = processedImages.some(
+        (img) => typeof img === 'string' && img.startsWith('data:image/')
+      );
+      if (failedUpload) {
+        alert('Failed to upload one or more product images to Supabase Storage. Please check your Supabase configuration and Storage policies, then try again.');
+        return;
       }
     }
 
-    // Clean up removed image files from disk if editing product
+    // Clean up removed product image files from Supabase Storage if editing product
     if (editingProduct && Array.isArray(editingProduct.images)) {
       const removedImages = editingProduct.images.filter((oldImg) => !processedImages.includes(oldImg));
       if (removedImages.length > 0) {
-        try {
-          await fetch('/api/delete-product-images', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              category: editingProduct.categoryName,
-              slug: editingProduct.slug,
-              imagePaths: removedImages,
-            }),
-          });
-        } catch (err) {
-          console.warn('Dev API remove old images note:', err);
-        }
+        await deleteStorageImagesByUrl(removedImages);
       }
     }
 

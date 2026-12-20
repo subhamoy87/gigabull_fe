@@ -12,6 +12,8 @@ dist
 old-dist
 dist-ssr
 *.local
+.env
+migration-backup/
 
 # Editor directories and files
 .vscode/*

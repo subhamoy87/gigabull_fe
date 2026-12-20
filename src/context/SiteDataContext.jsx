@@ -6,6 +6,19 @@ import { logoWithTextImg } from '../assets/shared';
 import { ADMIN_LOGIN_API_URL, ADMIN_CHANGE_PASSWORD_API_URL, PRODUCTS_API_URL, SAVE_PRODUCTS_API_URL, DOCUMENTS_API_URL, SAVE_DOCUMENTS_API_URL } from '../config/config.js';
 import { getIDBItem, setIDBItem, deleteIDBItem } from '../utils/idbStorage';
 import { supabase, isSupabaseConfigured, getSupabaseStorageUrl } from '../config/supabaseClient';
+import { dataUrlToBlob } from '../lib/utils';
+
+const STORAGE_BUCKET = 'site-documents';
+const PUBLIC_STORAGE_MARKER = `/storage/v1/object/public/${STORAGE_BUCKET}/`;
+
+const extractProductImagePath = (url) => {
+  if (typeof url !== 'string') return null;
+  const cleanUrl = url.split('?')[0].split('#')[0];
+  const idx = cleanUrl.indexOf(PUBLIC_STORAGE_MARKER);
+  if (idx === -1) return null;
+  const storagePath = decodeURIComponent(cleanUrl.slice(idx + PUBLIC_STORAGE_MARKER.length));
+  return storagePath.startsWith('product-images/') ? storagePath : null;
+};
 
 const SiteDataContext = createContext();
 
@@ -571,7 +584,7 @@ export const SiteDataProvider = ({ children }) => {
       }
     });
 
-    // Delete from Supabase DB
+    // Delete from Supabase DB and clean up corresponding files in Supabase Storage
     if (isSupabaseConfigured()) {
       try {
         await supabase
@@ -581,6 +594,7 @@ export const SiteDataProvider = ({ children }) => {
       } catch (err) {
         console.warn('Supabase product delete error:', err);
       }
+      await deleteStorageImagesByUrl(imagesToDelete);
     }
 
     try {
@@ -710,6 +724,63 @@ export const SiteDataProvider = ({ children }) => {
     }
   };
 
+  // Upload binary WebP image directly to site-documents/product-images with 1-year CDN cacheControl
+  const uploadImageToSupabase = async (dataUrl, storagePath) => {
+    if (!isSupabaseConfigured() || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
+      return null;
+    }
+
+    const safePath = String(storagePath || '').replace(/^\/+/, '');
+    if (!safePath.startsWith('product-images/')) {
+      console.warn('Blocked image upload outside product-images/ folder');
+      return null;
+    }
+
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      const { error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .upload(safePath, blob, {
+          cacheControl: '31536000',
+          contentType: blob.type || 'image/webp',
+          upsert: true,
+        });
+
+      if (error) {
+        console.warn('Supabase image upload warning:', error.message);
+        return null;
+      }
+
+      const { data: urlData } = supabase.storage
+        .from(STORAGE_BUCKET)
+        .getPublicUrl(safePath);
+
+      return urlData?.publicUrl || null;
+    } catch (err) {
+      console.warn('Supabase image upload error:', err);
+      return null;
+    }
+  };
+
+  // Remove old product-images/* files from Supabase Storage when replaced or deleted
+  const deleteStorageImagesByUrl = async (urls) => {
+    if (!isSupabaseConfigured() || !Array.isArray(urls) || urls.length === 0) return;
+
+    const paths = urls.map(extractProductImagePath).filter(Boolean);
+    if (paths.length === 0) return;
+
+    try {
+      const { error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .remove(paths);
+      if (error) {
+        console.warn('Supabase image delete warning:', error.message);
+      }
+    } catch (err) {
+      console.warn('Supabase image delete error:', err);
+    }
+  };
+
   // Backup & Reset
   const resetToDefaults = () => {
     if (window.confirm('Are you sure you want to reset all site data, products, and documents to defaults?')) {
@@ -775,6 +846,8 @@ export const SiteDataProvider = ({ children }) => {
         updateCompany,
         updateDocuments,
         uploadPdfToSupabase,
+        uploadImageToSupabase,
+        deleteStorageImagesByUrl,
         resetToDefaults,
         exportData,
         importData,
