@@ -126,10 +126,14 @@ export default function HomeClientele() {
     const pathGen = geoPath(proj);
 
     return {
-      countries: filteredFeatures.map((f) => ({
-        id: String(f.id).padStart(3, '0'),
-        d: pathGen(f) || '',
-      })),
+      countries: filteredFeatures.map((f, idx) => {
+        const isoId = f.id != null ? String(f.id).padStart(3, '0') : null;
+        return {
+          key: isoId || f.properties?.name || `territory-${idx}`,
+          id: isoId,
+          d: pathGen(f) || '',
+        };
+      }),
       projection: proj,
     };
   }, []);
@@ -304,11 +308,11 @@ export default function HomeClientele() {
                 >
                   {/* Countries */}
                   <g>
-                    {countries.map(({ id, d }) => {
+                    {countries.map(({ key, id, d }) => {
                       if (!d) return null;
                       const isOrigin = id === '356';
-                      const regionId = CODE_TO_REGION[id];
-                      const isExportMarket = ALL_EXPORT_CODES.has(id);
+                      const regionId = id ? CODE_TO_REGION[id] : undefined;
+                      const isExportMarket = Boolean(id && ALL_EXPORT_CODES.has(id));
                       const isHighlighted =
                         activeRegionId && regionId === activeRegionId;
 
@@ -323,7 +327,7 @@ export default function HomeClientele() {
 
                       return (
                         <path
-                          key={id}
+                          key={key}
                           d={d}
                           fill={fill}
                           stroke='#12100d'

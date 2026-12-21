@@ -713,6 +713,9 @@ export default function ProductDetailsPage() {
         onClose={() => setIsModalOpen(false)}
         productName={name}
         productSlug={slug}
+        productImage={activeImage}
+        categoryName={categoryName}
+        sku={skuValue}
       />
 
       {/* Fullscreen Zoom Lightbox synced to active image */}
