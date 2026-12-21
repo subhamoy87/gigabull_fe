@@ -1956,6 +1956,7 @@ const AdminDashboard = () => {
         onImageFileUpload={handleImageFileUpload}
         onSave={handleSaveProduct}
         onClose={() => setIsProductModalOpen(false)}
+        onNotify={showToast}
       />
 
       {/* In-App Confirmation Dialog */}

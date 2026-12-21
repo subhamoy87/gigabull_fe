@@ -1,12 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   Loader2,
   Plus,
+  RotateCcw,
   Save,
   Trash2,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import { AdminThumbnail } from './AdminUI';
@@ -15,6 +18,12 @@ const INPUT_CLASS =
   'w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f3] border border-[#e3d9c5] text-sm text-[#171412] placeholder:text-[#968972] focus:outline-none focus:bg-white focus:border-[#171412] focus:ring-2 focus:ring-primary/35 transition-colors disabled:opacity-60';
 
 const LABEL_CLASS = 'block text-xs font-semibold text-[#3b352c] mb-1.5';
+
+const AI_TONE_OPTIONS = [
+  { id: 'luxury', label: 'Refined Luxury' },
+  { id: 'concise', label: 'Crisp & Modern' },
+  { id: 'b2b', label: 'Wholesale & Export' },
+];
 
 export default function ProductEditorModal({
   open,
@@ -26,14 +35,31 @@ export default function ProductEditorModal({
   onImageFileUpload,
   onSave,
   onClose,
+  onNotify,
 }) {
+  const [aiTone, setAiTone] = useState('luxury');
+  const [aiInstruction, setAiInstruction] = useState('');
+  const [aiLoadingMode, setAiLoadingMode] = useState(null); // 'generate' | 'polish' | null
+  const [aiError, setAiError] = useState('');
+  const [previousDescription, setPreviousDescription] = useState(null);
+
+  const isAiBusy = aiLoadingMode !== null;
+
+  useEffect(() => {
+    if (!open) return;
+    setAiError('');
+    setAiInstruction('');
+    setPreviousDescription(null);
+    setAiLoadingMode(null);
+  }, [open, editingProduct, isDuplicate]);
+
   useEffect(() => {
     if (!open) return undefined;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
     const handleKey = (e) => {
-      if (e.key === 'Escape' && !isSaving) onClose();
+      if (e.key === 'Escape' && !isSaving && !isAiBusy) onClose();
     };
     window.addEventListener('keydown', handleKey);
 
@@ -41,9 +67,89 @@ export default function ProductEditorModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKey);
     };
-  }, [open, isSaving, onClose]);
+  }, [open, isSaving, isAiBusy, onClose]);
+
+  const handleAiDescription = async (mode) => {
+    setAiError('');
+    const currentDesc = (productForm.details.description || '').trim();
+
+    if (mode === 'generate' && !productForm.name.trim()) {
+      setAiError('Enter a product name above first so the assistant can tailor the description.');
+      return;
+    }
+    if (mode === 'polish' && !currentDesc) {
+      setAiError('Type or paste an existing description first to polish it.');
+      return;
+    }
+
+    setAiLoadingMode(mode);
+    try {
+      const response = await fetch('/api/generate-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          tone: aiTone,
+          instruction: aiInstruction.trim(),
+          existingDescription: currentDesc,
+          product: {
+            name: productForm.name.trim(),
+            category: productForm.category,
+            modelNo: productForm.details.model_no,
+            material: productForm.details.material,
+            color: productForm.details.color,
+            pattern: productForm.details.pattern,
+            cardSlots: productForm.details.card_slots,
+            cashCompartments: productForm.details.cash_compartments,
+            features: productForm.details.features,
+            tags: productForm.tags,
+          },
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.description) {
+        setAiError(
+          data?.error || 'Could not generate a description right now. Please try again.'
+        );
+        return;
+      }
+
+      setPreviousDescription(productForm.details.description || '');
+      setProductForm((prev) => ({
+        ...prev,
+        details: { ...prev.details, description: data.description },
+      }));
+      if (onNotify) {
+        onNotify(
+          mode === 'polish'
+            ? 'Product description polished. Review and save when ready.'
+            : 'Product description generated. Review and save when ready.'
+        );
+      }
+    } catch {
+      setAiError('Network error while contacting the AI assistant. Please try again.');
+    } finally {
+      setAiLoadingMode(null);
+    }
+  };
+
+  const handleUndoDescription = () => {
+    if (previousDescription === null) return;
+    setProductForm((prev) => ({
+      ...prev,
+      details: { ...prev.details, description: previousDescription },
+    }));
+    setPreviousDescription(null);
+    setAiError('');
+  };
 
   if (!open) return null;
+
+  const descriptionText = productForm.details.description || '';
+  const wordCount = descriptionText.trim()
+    ? descriptionText.trim().split(/\s+/).length
+    : 0;
 
   const moveImage = (index, direction) => {
     const target = index + direction;
@@ -530,27 +636,154 @@ export default function ProductEditorModal({
             </div>
           </section>
 
-          {/* Description */}
-          <section className='space-y-2'>
-            <label
-              htmlFor='prod-description'
-              className='block font-heading font-semibold text-sm text-[#171412] border-b border-[#e8e1d3] pb-2'
-            >
-              Product Description
-            </label>
+          {/* Description + AI Writing Assistant */}
+          <section className='space-y-3'>
+            <div className='flex items-center justify-between gap-2 border-b border-[#e8e1d3] pb-2'>
+              <label
+                htmlFor='prod-description'
+                className='block font-heading font-semibold text-sm text-[#171412]'
+              >
+                Product Description
+              </label>
+              <span className='text-[11px] text-[#7d705c] tabular-nums'>
+                {wordCount} {wordCount === 1 ? 'word' : 'words'}
+                <span className='mx-1.5' aria-hidden='true'>
+                  ·
+                </span>
+                {descriptionText.length} chars
+              </span>
+            </div>
+
+            {/* AI Copywriting Toolbar */}
+            <div className='rounded-xl bg-[#f5efe4] border border-[#e3d9c5] p-3.5 space-y-3'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div className='flex items-center gap-2 min-w-0'>
+                  <div className='w-7 h-7 rounded-lg bg-[#171412] text-primary flex items-center justify-center shrink-0'>
+                    <Wand2 className='w-3.5 h-3.5' />
+                  </div>
+                  <div className='min-w-0'>
+                    <p className='text-xs font-semibold text-[#171412] leading-tight'>
+                      AI Writing Assistant
+                    </p>
+                    <p className='text-[11px] text-[#6d6252] leading-tight mt-0.5'>
+                      Draft from product specs or polish existing copy
+                    </p>
+                  </div>
+                </div>
+
+                {previousDescription !== null && (
+                  <button
+                    type='button'
+                    disabled={isAiBusy || isSaving}
+                    onClick={handleUndoDescription}
+                    className='inline-flex items-center gap-1 text-[11px] font-semibold text-[#8a6518] hover:text-[#171412] transition-colors cursor-pointer disabled:opacity-50'
+                  >
+                    <RotateCcw className='w-3 h-3' />
+                    Undo Last AI Edit
+                  </button>
+                )}
+              </div>
+
+              {/* Tone Selector */}
+              <div className='flex flex-wrap items-center gap-1.5'>
+                <span className='text-[11px] font-medium text-[#6d6252] mr-1'>
+                  Tone:
+                </span>
+                {AI_TONE_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type='button'
+                    disabled={isAiBusy || isSaving}
+                    onClick={() => setAiTone(option.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                      aiTone === option.id
+                        ? 'bg-[#171412] text-primary'
+                        : 'bg-white text-[#595043] border border-[#e3d9c5] hover:border-[#171412]/40 hover:text-[#171412]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Optional Guidance + Action Buttons */}
+              <div className='flex flex-col sm:flex-row gap-2'>
+                <input
+                  type='text'
+                  disabled={isAiBusy || isSaving}
+                  value={aiInstruction}
+                  onChange={(e) => setAiInstruction(e.target.value)}
+                  placeholder='Optional note (e.g., highlight gifting appeal, keep crisp)'
+                  aria-label='Optional AI writing guidance'
+                  className='flex-1 px-3 py-2 rounded-lg bg-white border border-[#e3d9c5] text-xs text-[#171412] placeholder:text-[#968972] focus:outline-none focus:border-[#171412] focus:ring-2 focus:ring-primary/35 disabled:opacity-60'
+                />
+                <div className='flex items-center gap-2 shrink-0'>
+                  <button
+                    type='button'
+                    disabled={isAiBusy || isSaving}
+                    onClick={() => handleAiDescription('generate')}
+                    className='flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-[#171412] hover:bg-[#2a2520] text-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-60 cursor-pointer'
+                  >
+                    {aiLoadingMode === 'generate' ? (
+                      <>
+                        <Loader2 className='w-3.5 h-3.5 animate-spin' />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Wand2 className='w-3.5 h-3.5' />
+                        Generate
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type='button'
+                    disabled={isAiBusy || isSaving || !descriptionText.trim()}
+                    onClick={() => handleAiDescription('polish')}
+                    title={
+                      !descriptionText.trim()
+                        ? 'Add an existing description first to polish it'
+                        : 'Rewrite and polish the current description'
+                    }
+                    className='flex-1 sm:flex-none px-3.5 py-2 rounded-lg bg-white border border-[#e3d9c5] hover:border-[#171412] text-[#171412] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-45 cursor-pointer'
+                  >
+                    {aiLoadingMode === 'polish' ? (
+                      <>
+                        <Loader2 className='w-3.5 h-3.5 animate-spin' />
+                        Polishing...
+                      </>
+                    ) : (
+                      'Polish Existing'
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {aiError && (
+                <div
+                  role='alert'
+                  className='flex items-start gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 leading-snug'
+                >
+                  <AlertCircle className='w-3.5 h-3.5 text-red-600 shrink-0 mt-0.5' />
+                  <span>{aiError}</span>
+                </div>
+              )}
+            </div>
+
             <textarea
               id='prod-description'
-              rows={4}
-              disabled={isSaving}
-              value={productForm.details.description}
-              onChange={(e) =>
+              rows={7}
+              disabled={isSaving || isAiBusy}
+              value={descriptionText}
+              onChange={(e) => {
                 setProductForm((p) => ({
                   ...p,
                   details: { ...p.details, description: e.target.value },
-                }))
-              }
-              placeholder='Describe the leather grade, craftsmanship, compartments, and everyday use.'
-              className={`${INPUT_CLASS} resize-y leading-relaxed`}
+                }));
+                if (aiError) setAiError('');
+              }}
+              placeholder='Describe the leather grade, craftsmanship, compartments, and everyday use—or click Generate above to draft one from your product details.'
+              className={`${INPUT_CLASS} resize-y leading-relaxed bg-white`}
             />
           </section>
         </form>
