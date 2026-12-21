@@ -6,211 +6,262 @@ import {
   X,
   Mail,
   Phone,
+  ArrowRight,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Link, useLocation } from 'react-router-dom';
 import { useSiteData } from '../../context/SiteDataContext';
+
+const NAV_ITEMS = [
+  { name: 'Home', to: '/' },
+  { name: "Men's", to: '/mens-collection' },
+  { name: "Women's", to: '/womens-collection' },
+  { name: 'Accessories', to: '/accessories' },
+  { name: 'About', to: '/about' },
+  { name: 'FAQs', to: '/faq' },
+  { name: 'Certificate', to: '/certificate' },
+  { name: 'Brochure', to: '/brochure' },
+  { name: 'Contact', to: '/contact' },
+];
 
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const { company, contact } = useSiteData();
+  const location = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
+      setIsScrolled(window.scrollY > 12);
     };
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const navItems = [
-    { name: 'Home', to: '/' },
-    { name: "Men's Collections", to: 'mens-collection' },
-    { name: "Women's Collections", to: 'womens-collection' },
-    { name: 'Accessories', to: 'accessories' },
-    { name: 'About Us', to: 'about' },
-    { name: 'FAQs', to: 'faq' },
-    { name: 'Contact Us', to: 'contact' },
-    {
-      name: 'Certificate',
-      to: 'certificate',
-    },
-    {
-      name: 'Brochure',
-      to: 'brochure',
-    },
-  ];
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
+
+  const email = contact.email || 'admin@gigabull.in';
+  const phone = contact.phone || '+91-98745-25414';
+  const cleanPhone = phone.replace(/[^0-9+]/g, '');
+
+  const isRouteActive = (to) => {
+    if (to === '/') return location.pathname === '/';
+    return location.pathname.startsWith(to);
+  };
 
   return (
     <header className='w-full sticky top-0 z-50'>
-      <motion.div
-        className={`bg-[#202020] text-primary py-1 px-4 transition-all duration-300 ${
-          isScrolled ? 'py-3 md:py-2' : 'py-3 md:py-2'
-        }`}
-      >
-        <div className='container mx-auto flex justify-between items-center'>
-          <div className='hidden md:flex items-center space-x-4'>
+      {/* Slim Utility Contact Bar (Desktop) */}
+      <div className='hidden md:block bg-[#0f0d0b] border-b border-white/10'>
+        <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between'>
+          <div className='flex items-center gap-5 text-xs text-stone-300'>
             <a
-              href={contact.facebook || 'https://www.facebook.com/gigabullindia'}
-              target='_blank'
-              rel='noreferrer'
-              className='p-1.5 bg-primary rounded-md'
+              href={`mailto:${email}`}
+              className='inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0'
             >
-              <Facebook className='size-5 bg-primary text-black cursor-pointer transition-colors' />
+              <Mail className='w-3.5 h-3.5 text-primary' />
+              <span>{email}</span>
             </a>
+            <span aria-hidden='true' className='text-white/20'>
+              |
+            </span>
             <a
-              href={contact.instagram || 'https://www.instagram.com/gigabullindia'}
-              target='_blank'
-              rel='noreferrer'
-              className='p-1.5 bg-primary rounded-md'
+              href={`tel:${cleanPhone}`}
+              className='inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0 tabular-nums'
             >
-              <Instagram className='size-5 bg-primary text-black cursor-pointer transition-colors' />
-            </a>
-            <a
-              href='https://www.youtube.com/@gigabullindia'
-              target='_blank'
-              rel='noreferrer'
-              className='p-1.5 bg-primary rounded-md'
-            >
-              <Youtube className='size-5 bg-primary text-black cursor-pointer transition-colors' />
+              <Phone className='w-3.5 h-3.5 text-primary' />
+              <span>{phone}</span>
             </a>
           </div>
 
-          <motion.div className='flex items-center space-x-2 mx-auto md:mx-0'>
-            <Link to='/' className='inline-flex items-center'>
-              {company.logoUrl ? (
-                <img
-                  src={company.logoUrl}
-                  alt={company.brandName || 'GIGABULL'}
-                  className='max-h-12 md:max-h-14 object-contain ml-0 lg:ml-36'
-                />
-              ) : (
-                <span className='text-2xl font-extrabold text-yellow-400 tracking-wider ml-0 lg:ml-36'>
-                  {company.brandName || 'GIGABULL'}
-                </span>
-              )}
-            </Link>
-          </motion.div>
-
-          <div className='flex items-center space-x-4'>
-            <div className='hidden md:flex items-center space-x-4'>
+          <div className='flex items-center gap-4 text-stone-300'>
+            <span className='text-[11px] tracking-[0.06em] text-stone-400 hidden lg:inline whitespace-nowrap'>
+              Genuine Leather · Worldwide Export
+            </span>
+            <div className='flex items-center gap-3'>
               <a
-                href={`mailto:${contact.email || 'admin@gigabull.in'}`}
-                className='flex items-center space-x-1'
+                href={contact.facebook || 'https://www.facebook.com/gigabullindia'}
+                target='_blank'
+                rel='noopener noreferrer'
+                aria-label='Gigabull on Facebook'
+                className='hover:text-primary transition-colors'
               >
-                <Mail className='size-6 fill-primary text-black' />
-                <span className='text-base text-white'>{contact.email || 'admin@gigabull.in'}</span>
+                <Facebook className='w-3.5 h-3.5' />
               </a>
               <a
-                href={`tel:${contact.phone?.replace(/[^0-9+]/g, '') || '+919874525414'}`}
-                className='flex items-center space-x-1'
+                href={contact.instagram || 'https://www.instagram.com/gigabullindia'}
+                target='_blank'
+                rel='noopener noreferrer'
+                aria-label='Gigabull on Instagram'
+                className='hover:text-primary transition-colors'
               >
-                <Phone className='size-6 fill-primary text-black' />
-                <span className='text-base text-white'>{contact.phone || '+919874525414'}</span>
+                <Instagram className='w-3.5 h-3.5' />
+              </a>
+              <a
+                href='https://www.youtube.com/@gigabullindia'
+                target='_blank'
+                rel='noopener noreferrer'
+                aria-label='Gigabull on YouTube'
+                className='hover:text-primary transition-colors'
+              >
+                <Youtube className='w-3.5 h-3.5' />
               </a>
             </div>
+          </div>
+        </div>
+      </div>
 
-            <motion.button
-              className='md:hidden'
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              whileTap={{ scale: 0.95 }}
+      {/* Main Obsidian Navigation Bar */}
+      <div
+        className={`bg-[#171412]/95 backdrop-blur-md border-b transition-shadow duration-200 ${
+          isScrolled
+            ? 'border-primary/25 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.65)]'
+            : 'border-white/10'
+        }`}
+      >
+        <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6'>
+          {/* Zone 1: Brand Wordmark / Logo */}
+          <Link
+            to='/'
+            className='inline-flex items-center shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm'
+          >
+            {company.logoUrl ? (
+              <img
+                src={company.logoUrl}
+                alt={company.brandName || 'GIGABULL'}
+                className='max-h-10 md:max-h-11 object-contain'
+              />
+            ) : (
+              <span className='font-heading text-xl font-bold text-primary tracking-[0.12em] whitespace-nowrap'>
+                {company.brandName || 'GIGABULL'}
+              </span>
+            )}
+          </Link>
+
+          {/* Zone 2: Desktop Single-Row Navigation */}
+          <nav
+            aria-label='Primary navigation'
+            className='hidden lg:flex items-center gap-5 xl:gap-7'
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = isRouteActive(item.to);
+              return (
+                <Link
+                  key={item.name}
+                  to={item.to}
+                  className={`relative py-1.5 text-[13px] font-medium tracking-[0.03em] whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:text-primary ${
+                    active
+                      ? 'text-primary'
+                      : 'text-stone-200 hover:text-primary'
+                  }`}
+                >
+                  {item.name}
+                  <span
+                    aria-hidden='true'
+                    className={`absolute left-0 right-0 -bottom-0.5 h-[2px] bg-primary transition-transform duration-200 origin-left ${
+                      active ? 'scale-x-100' : 'scale-x-0'
+                    }`}
+                  />
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Tablet Nav (compact) + Primary Enquiry CTA + Mobile Menu */}
+          <div className='flex items-center gap-3 shrink-0'>
+            <Link
+              to='/contact'
+              className='hidden md:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary text-[#171412] hover:bg-secondary text-xs font-semibold tracking-wide whitespace-nowrap shrink-0 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[#171412]'
+            >
+              Send Enquiry
+              <ArrowRight className='w-3.5 h-3.5' />
+            </Link>
+
+            <button
+              type='button'
+              aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              className='lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/15 text-stone-100 hover:text-primary hover:border-primary/40 transition-colors cursor-pointer'
             >
               {isMobileMenuOpen ? (
-                <X className='w-6 h-6' />
+                <X className='w-5 h-5' />
               ) : (
-                <Menu className='w-6 h-6' />
+                <Menu className='w-5 h-5' />
               )}
-            </motion.button>
+            </button>
           </div>
         </div>
 
-        {/* Mobile Menu */}
+        {/* Tablet & Mobile Slide-Down Drawer */}
         <AnimatePresence>
           {isMobileMenuOpen && (
             <motion.div
-              className='md:hidden bg-white overflow-hidden mt-3 rounded-md'
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.3 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className='lg:hidden overflow-hidden bg-[#141210] border-t border-white/10'
             >
-              <ul className='flex flex-col divide-y divide-gray-200'>
-                {navItems.map((item, index) => (
-                  <motion.li
-                    key={item.name}
-                    initial={{ opacity: 0, x: -50 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    className='cursor-pointer'
-                    transition={{
-                      duration: 0.3,
-                      delay: 0.1 + index * 0.05,
-                      type: 'spring',
-                      stiffness: 100,
-                    }}
+              <nav aria-label='Mobile navigation' className='px-4 py-3'>
+                <ul className='flex flex-col divide-y divide-white/10'>
+                  {NAV_ITEMS.map((item) => {
+                    const active = isRouteActive(item.to);
+                    return (
+                      <li key={item.name}>
+                        <Link
+                          to={item.to}
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className={`flex items-center justify-between py-3 text-sm font-medium transition-colors ${
+                            active
+                              ? 'text-primary'
+                              : 'text-stone-200 hover:text-primary'
+                          }`}
+                        >
+                          <span>{item.name}</span>
+                          {active && (
+                            <span className='text-[11px] font-semibold text-primary/90'>
+                              Current
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className='mt-4 pt-3 border-t border-white/10 flex flex-col gap-2.5 text-xs text-stone-300 md:hidden'>
+                  <a
+                    href={`mailto:${email}`}
+                    className='inline-flex items-center gap-2 hover:text-primary transition-colors'
                   >
-                    {item.to.startsWith('http') ? (
-                      <a
-                        href={item.to}
-                        target='_blank'
-                        rel='noopener noreferrer'
-                        className='block px-4 py-3 hover:bg-gray-100 hover:text-yellow-500 transition-colors duration-200 uppercase tracking-wider text-sm text-black'
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        {item.name}
-                      </a>
-                    ) : (
-                      <Link
-                        to={item.to}
-                        className='block px-4 py-3 hover:bg-gray-100 hover:text-yellow-500 transition-colors duration-200 uppercase tracking-wider text-sm text-black'
-                        onClick={() => setIsMobileMenuOpen(false)}
-                      >
-                        {item.name}
-                      </Link>
-                    )}
-                  </motion.li>
-                ))}
-              </ul>
+                    <Mail className='w-4 h-4 text-primary' />
+                    <span>{email}</span>
+                  </a>
+                  <a
+                    href={`tel:${cleanPhone}`}
+                    className='inline-flex items-center gap-2 hover:text-primary transition-colors tabular-nums'
+                  >
+                    <Phone className='w-4 h-4 text-primary' />
+                    <span>{phone}</span>
+                  </a>
+                  <Link
+                    to='/contact'
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className='mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-[#171412] font-semibold text-sm'
+                  >
+                    Send Enquiry
+                    <ArrowRight className='w-4 h-4' />
+                  </Link>
+                </div>
+              </nav>
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
-
-      {/* Desktop Nav */}
-      <motion.nav className='hidden md:block bg-white py-2 px-8 lg:px-16 shadow-md'>
-        <div className='max-w-7xl mx-auto'>
-          <ul className='flex justify-center space-x-4 lg:space-x-6 xl:space-x-8 text-black font-medium'>
-            {navItems.map((item, index) => (
-              <motion.li
-                key={item.name}
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: 0.2 + index * 0.05 }}
-                className='cursor-pointer'
-              >
-                {item.to.startsWith('http') ? (
-                  <a
-                    href={item.to}
-                    target='_blank'
-                    rel='noopener noreferrer'
-                    className='hover:text-primary font-[500] transition-colors duration-200 text-xs  uppercase tracking-wider px-1 py-1'
-                  >
-                    {item.name}
-                  </a>
-                ) : (
-                  <Link
-                    to={item.to}
-                    className='hover:text-primary font-[500] transition-colors duration-200 text-xs  uppercase tracking-wider px-1 py-1'
-                  >
-                    {item.name}
-                  </Link>
-                )}
-              </motion.li>
-            ))}
-          </ul>
-        </div>
-      </motion.nav>
+      </div>
     </header>
   );
 }

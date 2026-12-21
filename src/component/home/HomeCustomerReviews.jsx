@@ -1,261 +1,126 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Quote } from 'lucide-react';
 
 const reviews = [
   {
     title: 'Competitive Pricing & International Standards',
     text: 'As an importer, pricing is crucial for me, and Gigabull offers high-quality leather at competitive rates. Their products meet global standards, making them an ideal choice for international buyers. Looking forward to a long-term business relationship!',
+    author: 'International Importer',
+    tag: 'Wholesale Partner',
   },
   {
     title: 'Exceptional Quality & Service',
     text: "I have been delighted with the quality of Gigabull's products. The craftsmanship is top-notch and the service exceeds my expectations. Truly a premium experience!",
+    author: 'Verified Buyer',
+    tag: 'Leather Goods Client',
   },
 ];
 
-const variants = {
-  enter: (direction) => ({
-    x: direction > 0 ? 300 : -300,
-    opacity: 0,
-    position: 'absolute',
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-    position: 'relative',
-    transition: {
-      x: { type: 'spring', stiffness: 200, damping: 25 },
-      opacity: { duration: 0.3 },
-    },
-  },
-  exit: (direction) => ({
-    x: direction < 0 ? 300 : -300,
-    opacity: 0,
-    position: 'absolute',
-    transition: {
-      x: { type: 'spring', stiffness: 200, damping: 25 },
-      opacity: { duration: 0.3 },
-    },
-  }),
-};
-
 const HomeCustomerReviews = () => {
-  const [[page, direction], setPage] = useState([0, 0]);
+  const [page, setPage] = useState(0);
 
   const paginate = (newDirection) => {
-    const newPage = (page + newDirection + reviews.length) % reviews.length;
-    setPage([newPage, newDirection]);
+    setPage((prev) => (prev + newDirection + reviews.length) % reviews.length);
   };
 
   const review = reviews[page];
 
   return (
-    <div className='bg-gradient-to-b from-stone-600 to-zinc-200'>
-      <div className='container mx-auto px-4 pt-16 pb-8 sm:pt-20 sm:pb-10'>
-        <div className='flex flex-col items-center justify-center'>
-          {/* Heading */}
-          <div className='text-center text-white mb-10 sm:mb-12'>
-            <h1 className='text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4'>
-              What Our Customer Says
-            </h1>
-            <p className='text-sm sm:text-base md:text-lg font-medium text-white/80 leading-relaxed sm:leading-snug'>
-              Hear From Our Satisfied Customers! Discover Genuine Reviews About
-              Our Premium Leather Products, Quality{' '}
-              <br className='hidden sm:block' />
-              Craftsmanship, And Exceptional Service. Your Trust Is Our
-              Priority.
+    <section
+      aria-labelledby='reviews-heading'
+      className='bg-ivory border-t border-[#ece4d5] py-12 sm:py-16'
+    >
+      <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8'>
+        <div className='flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-8'>
+          <div className='max-w-2xl'>
+            <p className='text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase text-[#8a6518] mb-2'>
+              Client Testimonials
+            </p>
+            <h2
+              id='reviews-heading'
+              className='font-heading font-bold text-2xl sm:text-3xl lg:text-[2rem] tracking-tight text-[#171412] [text-wrap:balance]'
+            >
+              What Our Customers Say
+            </h2>
+            <p className='text-sm sm:text-[15px] text-[#595043] mt-1.5 leading-relaxed'>
+              Genuine reviews from importers and buyers who trust our leather craftsmanship and export service.
             </p>
           </div>
 
-          {/* Review Carousel */}
-          <div className='flex items-center justify-center space-x-1 sm:space-x-2 md:space-x-6 relative w-full'>
-            {/* Previous Button */}
+          <div className='flex items-center gap-2 shrink-0'>
             <button
+              type='button'
               onClick={() => paginate(-1)}
-              className='ring p-2 sm:p-3 cursor-pointer bg-primary rounded-full flex items-center justify-center z-10'
+              aria-label='Previous review'
+              className='w-10 h-10 rounded-full bg-white border border-[#e3d9c5] hover:bg-[#171412] hover:text-primary hover:border-[#171412] text-[#171412] flex items-center justify-center transition-colors cursor-pointer'
             >
-              <ChevronLeft className='text-dark' size={20} sm={{ size: 24 }} />
+              <ChevronLeft className='w-4 h-4' />
             </button>
-
-            {/* Carousel Content */}
-            <div
-              className='
-              relative 
-              w-full 
-              max-w-xs 
-              sm:max-w-sm 
-              md:max-w-md 
-              lg:max-w-xl 
-              h-auto 
-              sm:h-56 
-              md:h-64 
-              lg:h-72 
-              overflow-hidden
-            '
-            >
-              <AnimatePresence initial={false} custom={direction}>
-                <motion.div
-                  key={page}
-                  custom={direction}
-                  variants={variants}
-                  initial='enter'
-                  animate='center'
-                  exit='exit'
-                  className='absolute top-0 left-0 w-full h-full shadow-3xl bg-primary p-4 sm:p-6 md:p-8 rounded-3xl flex flex-col justify-center'
-                >
-                  <h2 className='text-lg sm:text-xl md:text-2xl font-semibold mb-2'>
-                    {review.title}
-                  </h2>
-                  <p className='text-xs sm:text-sm md:text-base leading-relaxed'>
-                    {review.text}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
-            </div>
-
-            {/* Next Button */}
+            <span className='text-xs font-semibold text-[#595043] px-2 tabular-nums'>
+              {String(page + 1).padStart(2, '0')} / {String(reviews.length).padStart(2, '0')}
+            </span>
             <button
+              type='button'
               onClick={() => paginate(1)}
-              className='ring p-2 bg-primary cursor-pointer sm:p-3 rounded-full flex items-center justify-center z-10'
+              aria-label='Next review'
+              className='w-10 h-10 rounded-full bg-white border border-[#e3d9c5] hover:bg-[#171412] hover:text-primary hover:border-[#171412] text-[#171412] flex items-center justify-center transition-colors cursor-pointer'
             >
-              <ChevronRight className='text-dark' size={20} sm={{ size: 24 }} />
+              <ChevronRight className='w-4 h-4' />
             </button>
           </div>
         </div>
+
+        <div className='grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch'>
+          <article className='lg:col-span-7 rounded-2xl bg-[#171412] text-white p-6 sm:p-8 lg:p-10 flex flex-col justify-between border border-white/10'>
+            <div>
+              <Quote className='w-7 h-7 text-primary mb-4 opacity-90' />
+              <h3 className='font-heading font-semibold text-xl sm:text-2xl text-white mb-3 [text-wrap:balance]'>
+                {review.title}
+              </h3>
+              <p className='text-sm sm:text-[15px] text-stone-200/90 leading-relaxed'>
+                &ldquo;{review.text}&rdquo;
+              </p>
+            </div>
+            <div className='mt-6 pt-4 border-t border-white/15 flex items-center gap-2 text-xs text-stone-300'>
+              <span className='font-semibold text-primary'>{review.author}</span>
+              <span aria-hidden='true' className='text-stone-500'>·</span>
+              <span>{review.tag}</span>
+            </div>
+          </article>
+
+          <div className='lg:col-span-5 grid grid-cols-1 gap-3.5 sm:gap-4'>
+            {reviews.map((item, idx) => {
+              const isActive = idx === page;
+              return (
+                <button
+                  key={item.title}
+                  type='button'
+                  onClick={() => setPage(idx)}
+                  className={`text-left rounded-xl p-5 border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#f5efe4] border-[#171412]/35'
+                      : 'bg-white border-[#e8e1d3] hover:bg-[#faf8f3]'
+                  }`}
+                >
+                  <div className='flex items-center gap-2 text-[11px] font-semibold text-[#8a6518] mb-1.5 tabular-nums'>
+                    <span>0{idx + 1}</span>
+                    <span aria-hidden='true' className='text-[#c4b596]'>·</span>
+                    <span>{item.tag}</span>
+                  </div>
+                  <p className='font-heading font-semibold text-sm sm:text-[15px] text-[#171412] mb-1'>
+                    {item.title}
+                  </p>
+                  <p className='text-xs text-[#615748] line-clamp-2 leading-relaxed'>
+                    {item.text}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
 
 export default HomeCustomerReviews;
-
-// import React, { useState } from 'react';
-// import { motion, AnimatePresence } from 'framer-motion';
-// import { ChevronLeft, ChevronRight } from 'lucide-react';
-
-// const reviews = [
-//   {
-//     title: 'Competitive Pricing & International Standards',
-//     text: 'As an importer, pricing is crucial for me, and Gigabull offers high-quality leather at competitive rates. Their products meet global standards, making them an ideal choice for international buyers. Looking forward to a long-term business relationship!',
-//   },
-//   {
-//     title: 'Exceptional Quality & Service',
-//     text: "I have been delighted with the quality of Gigabull's products. The craftsmanship is top-notch and the service exceeds my expectations. Truly a premium experience!",
-//   },
-// ];
-
-// const variants = {
-//   enter: (direction) => ({
-//     x: direction > 0 ? 300 : -300,
-//     opacity: 0,
-//     position: 'absolute',
-//   }),
-//   center: {
-//     x: 0,
-//     opacity: 1,
-//     position: 'relative',
-//     transition: {
-//       x: { type: 'spring', stiffness: 200, damping: 25 },
-//       opacity: { duration: 0.3 },
-//     },
-//   },
-//   exit: (direction) => ({
-//     x: direction < 0 ? 300 : -300,
-//     opacity: 0,
-//     position: 'absolute',
-//     transition: {
-//       x: { type: 'spring', stiffness: 200, damping: 25 },
-//       opacity: { duration: 0.3 },
-//     },
-//   }),
-// };
-
-// const HomeCustomerReviews = () => {
-//   const [[page, direction], setPage] = useState([0, 0]);
-
-//   const paginate = (newDirection) => {
-//     const newPage = (page + newDirection + reviews.length) % reviews.length;
-//     setPage([newPage, newDirection]);
-//   };
-
-//   const review = reviews[page];
-
-//   return (
-//     <div className='bg-gradient-to-b from-stone-600 to-zinc-200'>
-//       <div className='container mx-auto px-4 py-16 sm:py-20'>
-//         <div className='flex flex-col items-center justify-center'>
-//           {/* Heading */}
-//           <div className='text-center text-white mb-10 sm:mb-12'>
-//             <h1 className='text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4'>
-//               What Our Customer Says
-//             </h1>
-//             <p className='text-sm sm:text-base md:text-lg font-medium text-white/80 leading-relaxed sm:leading-snug'>
-//               Hear From Our Satisfied Customers! Discover Genuine Reviews About
-//               Our Premium Leather Products, Quality{' '}
-//               <br className='hidden sm:block' />
-//               Craftsmanship, And Exceptional Service. Your Trust Is Our
-//               Priority.
-//             </p>
-//           </div>
-
-//           {/* Review Carousel */}
-//           <div className='flex items-center justify-center space-x-1 sm:space-x-2 md:space-x-6 relative w-full'>
-//             {/* Previous Button */}
-//             <button
-//               onClick={() => paginate(-1)}
-//               className='ring p-2 sm:p-3 rounded-full flex items-center justify-center z-10'
-//             >
-//               <ChevronLeft className='text-dark' size={20} sm={{ size: 24 }} />
-//             </button>
-
-//             {/* Carousel Content */}
-//             <div
-//               className='
-//               relative
-//               w-full
-//               max-w-xs
-//               sm:max-w-sm
-//               md:max-w-md
-//               lg:max-w-xl
-//               h-auto
-//               sm:h-56
-//               md:h-64
-//               lg:h-72
-//               overflow-hidden
-//             '
-//             >
-//               <AnimatePresence initial={false} custom={direction}>
-//                 <motion.div
-//                   key={page}
-//                   custom={direction}
-//                   variants={variants}
-//                   initial='enter'
-//                   animate='center'
-//                   exit='exit'
-//                   className='absolute top-0 left-0 w-full h-full shadow-3xl backdrop-blur-3xl p-4 sm:p-6 md:p-8 rounded-3xl flex flex-col justify-center'
-//                 >
-//                   <h2 className='text-lg sm:text-xl md:text-2xl font-semibold mb-2'>
-//                     {review.title}
-//                   </h2>
-//                   <p className='text-xs sm:text-sm md:text-base leading-relaxed'>
-//                     {review.text}
-//                   </p>
-//                 </motion.div>
-//               </AnimatePresence>
-//             </div>
-
-//             {/* Next Button */}
-//             <button
-//               onClick={() => paginate(1)}
-//               className='ring p-2 sm:p-3 rounded-full flex items-center justify-center z-10'
-//             >
-//               <ChevronRight className='text-dark' size={20} sm={{ size: 24 }} />
-//             </button>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default HomeCustomerReviews;

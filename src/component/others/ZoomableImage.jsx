@@ -3,7 +3,7 @@ import Magnifier from 'react-magnifier';
 
 const ZoomableImage = ({ selectedImage, name }) => {
   return (
-    <div className='mx-auto w-full'>
+    <div className='mx-auto w-full' role='img' aria-label={name || 'Product image'}>
       <Magnifier
         src={selectedImage}
         mgBorderWidth={1}

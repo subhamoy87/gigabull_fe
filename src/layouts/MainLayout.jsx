@@ -5,7 +5,7 @@ import { Outlet } from 'react-router-dom';
 
 const MainLayout = () => {
   return (
-    <div className='min-h-screen flex flex-col'>
+    <div className='min-h-screen flex flex-col bg-ivory text-[#171412] font-sans'>
       <Navbar />
       <main className='flex-1'>
         <Outlet />

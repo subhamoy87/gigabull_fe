@@ -17,6 +17,24 @@
 
 @layer theme, base, components, utilities;
 
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-ivory);
+  }
+  body {
+    background-color: var(--color-ivory);
+    color: #171412;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background-color: #ffd15c;
+    color: #171412;
+  }
+}
+
 @layer components {
   .container {
     @apply mx-auto px-4;
@@ -117,11 +135,9 @@
   transition: transform 0.3s ease;
 }
 
-
 .magnifier-image {
   max-height: 600px;
   object-fit: cover;
   aspect-ratio: 1/1;
-  background-color: #d8cadd;
+  background-color: #faf8f3;
 }
-

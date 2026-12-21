@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { SiteDataProvider } from './context/SiteDataContext';
 import HomePage from './pages/HomePage';
 import MainLayout from './layouts/MainLayout';
@@ -18,6 +19,7 @@ import FAQPage from './pages/FAQPage';
 import BrochurePage from './pages/BrochurePage';
 import CertificatePage from './pages/CertificatePage';
 import AdminPage from './pages/AdminPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 const ScrollToTop = () => {
   const { pathname } = useLocation();
@@ -31,9 +33,10 @@ const ScrollToTop = () => {
 
 const App = () => {
   return (
-    <SiteDataProvider>
-      <ScrollToTop />
-      <Routes>
+    <MotionConfig reducedMotion='user'>
+      <SiteDataProvider>
+        <ScrollToTop />
+        <Routes>
         {/* Admin Route standalone without main header/footer layout */}
         <Route path='/admin' element={<AdminPage />} />
 
@@ -59,9 +62,11 @@ const App = () => {
           <Route path='/shipping' element={<ShippingDeliveryPage />} />
           <Route path='/brochure' element={<BrochurePage />} />
           <Route path='/certificate' element={<CertificatePage />} />
+          <Route path='*' element={<NotFoundPage />} />
         </Route>
       </Routes>
-    </SiteDataProvider>
+      </SiteDataProvider>
+    </MotionConfig>
   );
 };
 

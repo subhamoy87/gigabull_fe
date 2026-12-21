@@ -1,104 +1,281 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
-import {
-  AccessoriesCategoryImg,
-  MensCategoryImg,
-  WomensCategoryImg,
-} from '../../assets/home';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useSiteData } from '../../context/SiteDataContext';
+import mensCampaignImg from '../../assets/images/cat_mens_luxury_1797833592848.jpg';
+import womensCampaignImg from '../../assets/images/cat_womens_luxury_1797833595707.jpg';
+import accessoriesCampaignImg from '../../assets/images/cat_accessories_luxury_1797833593499.jpg';
+
+const CRAFTSMANSHIP_POINTS = [
+  { label: 'Full-Grain Genuine Leather', detail: 'Sourced for lasting patina' },
+  { label: 'Handcrafted Finish', detail: 'Reinforced saddle stitching' },
+  { label: 'RFID-Safe Wallets', detail: 'Built-in card protection' },
+  { label: 'Global Export Quality', detail: 'Trusted worldwide since launch' },
+];
 
 const HomeCategories = () => {
-  const categories = [
-    {
-      src: MensCategoryImg,
-      alt: "Men's Collections",
-      label: "Men's Collections",
-      desc: 'Premium Leather Bags, Belts, And Wallets For Style And Durability.',
-      link: '/mens-collection',
-    },
-    {
-      src: WomensCategoryImg,
-      alt: "Women's Collections",
-      label: "Women's Collections",
-      desc: 'Elegant Leather Bags, Belts, And Wallets For A Timeless Style.',
-      link: '/womens-collection',
-    },
-    {
-      src: AccessoriesCategoryImg,
-      alt: 'Accessories',
-      label: 'Accessories',
-      desc: 'Stylish Leather Wallets, Keychains, And More For A Refined Touch.',
-      link: '/accessories',
-    },
-  ];
+  const { productsData } = useSiteData();
+
+  const getProductCount = (categoryKey) => {
+    const match = (productsData || []).find(
+      (cat) => cat.category === categoryKey
+    );
+    return Array.isArray(match?.products) ? match.products.length : 0;
+  };
+
+  const mensCount = getProductCount("Men's Collection");
+  const womensCount = getProductCount("Women's Collection");
+  const accessoriesCount = getProductCount('Accessories');
 
   return (
-    <div className='bg-ivory'>
-      <div className='container py-16'>
-        {/* Section Header */}
-        <div className='text-center pb-8'>
-          <h1 className='heading-1'>Our Categories</h1>
-          <p className='text-body'>
-            Luxury Meets Craftsmanship – Experience Genuine Leather Like Never
-            Before!
-          </p>
+    <section
+      aria-labelledby='categories-heading'
+      className='relative bg-ivory pt-8 sm:pt-10 pb-8 sm:pb-10'
+    >
+      <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8'>
+        {/* Compact Header Strip */}
+        <div className='flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1.5 mb-5'>
+          <div className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5'>
+            <h2
+              id='categories-heading'
+              className='font-heading font-bold text-2xl sm:text-3xl lg:text-[2rem] tracking-tight text-[#171412] [text-wrap:balance]'
+            >
+              Our Categories
+            </h2>
+            <span aria-hidden='true' className='hidden sm:inline text-[#b8a989]'>
+              —
+            </span>
+            <p className='text-sm sm:text-[15px] text-[#595043]'>
+              Handcrafted leather essentials for work, travel, and everyday carry.
+            </p>
+          </div>
         </div>
 
-        {/* Category Cards */}
-        <div
-          className='
-            flex flex-row 
-            overflow-x-auto space-x-4 px-4
-            md:overflow-visible md:space-x-0 md:px-8
-            md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-10 pb-2
+        {/* Full-Bleed Asymmetric Editorial Mosaic */}
+        <div className='grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4'>
+          {/* Featured Left Card: Men's Collection */}
+          <Link
+            to='/mens-collection'
+            className='
+              group relative lg:col-span-7 overflow-hidden rounded-xl bg-[#171412]
+              aspect-[3/2] lg:aspect-auto lg:h-[470px] xl:h-[510px]
+              focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ivory
             '
-        >
-          {categories.map(({ src, alt, label, desc, link }, idx) => (
-            <div
-              key={idx}
+          >
+            <img
+              src={mensCampaignImg}
+              alt="Gigabull Men's leather briefcase, wallet, and belt collection"
+              referrerPolicy='no-referrer'
               className='
-                flex-shrink-0 
-                w-[320px] md:w-[320px]
-                rounded-2xl overflow-hidden shadow-lg bg-white
+                absolute inset-0 w-full h-full object-cover object-center
+                transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]
+                group-hover:scale-[1.045]
+                motion-reduce:transition-none motion-reduce:group-hover:scale-100
               '
-            >
-              {/* Image with Badge */}
-              <div className='relative'>
-                <img
-                  src={src}
-                  alt={alt}
-                  className='w-full h-auto object-cover rounded-t-2xl'
-                />
-                {/* Badge */}
-                <div
-                  className='
-                  absolute top-1/2 right-4 
-                  translate-y-[250%] rotate-90 origin-right 
-                  bg-primary text-dark px-4 py-1 
-                  rounded-b-2xl shadow-md text-sm md:text-base font-semibold whitespace-nowrap
-                '
-                >
-                  {label}
-                </div>
+            />
+            <div
+              aria-hidden='true'
+              className='absolute inset-0 bg-gradient-to-t from-[#12100d]/90 via-[#12100d]/35 to-transparent'
+            />
+            <div
+              aria-hidden='true'
+              className='absolute inset-0 ring-1 ring-inset ring-white/10 rounded-xl pointer-events-none'
+            />
+
+            <div className='relative z-10 h-full flex flex-col justify-end p-5 sm:p-7 lg:p-8'>
+              <div className='flex items-center gap-2 text-xs sm:text-[13px] font-medium text-stone-200 mb-1.5 tabular-nums'>
+                <span className='text-primary font-semibold'>01</span>
+                <span aria-hidden='true' className='text-stone-400'>
+                  ·
+                </span>
+                <span>Work &amp; Travel</span>
+                {mensCount > 0 && (
+                  <>
+                    <span aria-hidden='true' className='text-stone-400'>
+                      ·
+                    </span>
+                    <span>
+                      {mensCount} {mensCount === 1 ? 'Piece' : 'Pieces'}
+                    </span>
+                  </>
+                )}
               </div>
 
-              {/* Card Content */}
-              <div className='p-4'>
-                <p className='text-center text-lg font-semibold mb-4'>{desc}</p>
-                <div className='flex justify-center '>
-                  <Link
-                    to={link}
-                    className='flex items-center font-bold text-[#3D2E00] hover:underline '
+              <h3 className='font-heading font-bold text-2xl sm:text-3xl lg:text-[2.15rem] leading-[1.12] tracking-tight text-white mb-2 [text-wrap:balance]'>
+                Men&apos;s Collection
+              </h3>
+
+              <p className='text-sm sm:text-[15px] text-stone-200/95 max-w-md mb-4 sm:mb-5 leading-snug'>
+                Full-grain briefcases, hunter-leather bags, belts, and RFID-safe wallets built to age with character.
+              </p>
+
+              <span className='inline-flex items-center gap-2 w-fit px-5 py-2.5 rounded-lg bg-primary text-[#171412] font-semibold text-sm tracking-wide whitespace-nowrap transition-colors duration-200 group-hover:bg-secondary'>
+                Explore Men&apos;s
+                <ArrowRight className='w-4 h-4 transition-transform duration-200 group-hover:translate-x-1' />
+              </span>
+            </div>
+          </Link>
+
+          {/* Right Stacked Duo: Women's Collection + Accessories */}
+          <div className='lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2 gap-3.5 sm:gap-4 lg:h-[470px] xl:h-[510px]'>
+            {/* Top Right: Women's Collection */}
+            <Link
+              to='/womens-collection'
+              className='
+                group relative overflow-hidden rounded-xl bg-[#171412]
+                aspect-[16/9] lg:aspect-auto lg:h-full
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ivory
+              '
+            >
+              <img
+                src={womensCampaignImg}
+                alt="Gigabull Women's leather handbag and clutch wallet collection"
+                referrerPolicy='no-referrer'
+                className='
+                  absolute inset-0 w-full h-full object-cover object-center
+                  transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]
+                  group-hover:scale-[1.05]
+                  motion-reduce:transition-none motion-reduce:group-hover:scale-100
+                '
+              />
+              <div
+                aria-hidden='true'
+                className='absolute inset-0 bg-gradient-to-t from-[#12100d]/90 via-[#12100d]/35 to-transparent'
+              />
+              <div
+                aria-hidden='true'
+                className='absolute inset-0 ring-1 ring-inset ring-white/10 rounded-xl pointer-events-none'
+              />
+
+              <div className='relative z-10 h-full flex flex-col justify-end p-5 sm:p-6'>
+                <div className='flex items-end justify-between gap-4'>
+                  <div>
+                    <div className='flex items-center gap-2 text-xs font-medium text-stone-200 mb-1 tabular-nums'>
+                      <span className='text-primary font-semibold'>02</span>
+                      <span aria-hidden='true' className='text-stone-400'>
+                        ·
+                      </span>
+                      <span>Artisanal Elegance</span>
+                      {womensCount > 0 && (
+                        <>
+                          <span aria-hidden='true' className='text-stone-400'>
+                            ·
+                          </span>
+                          <span>
+                            {womensCount} {womensCount === 1 ? 'Piece' : 'Pieces'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className='font-heading font-bold text-xl sm:text-2xl tracking-tight text-white mb-1'>
+                      Women&apos;s Collection
+                    </h3>
+                    <p className='text-xs sm:text-sm text-stone-200/90 leading-snug max-w-xs'>
+                      Sculpted totes, hand-painted bags, and refined wallets.
+                    </p>
+                  </div>
+
+                  <span
+                    aria-hidden='true'
+                    className='
+                      w-10 h-10 rounded-full shrink-0 flex items-center justify-center
+                      bg-primary text-[#171412]
+                      transition-transform duration-200 group-hover:scale-105
+                    '
                   >
-                    View Collection <ChevronRight className='ml-2' />
-                  </Link>
+                    <ArrowUpRight className='w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5' />
+                  </span>
                 </div>
               </div>
+            </Link>
+
+            {/* Bottom Right: Accessories */}
+            <Link
+              to='/accessories'
+              className='
+                group relative overflow-hidden rounded-xl bg-[#171412]
+                aspect-[16/9] lg:aspect-auto lg:h-full
+                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-ivory
+              '
+            >
+              <img
+                src={accessoriesCampaignImg}
+                alt='Gigabull leather laptop sleeve, belt, cardholder, and accessories'
+                referrerPolicy='no-referrer'
+                className='
+                  absolute inset-0 w-full h-full object-cover object-center
+                  transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]
+                  group-hover:scale-[1.05]
+                  motion-reduce:transition-none motion-reduce:group-hover:scale-100
+                '
+              />
+              <div
+                aria-hidden='true'
+                className='absolute inset-0 bg-gradient-to-t from-[#12100d]/90 via-[#12100d]/35 to-transparent'
+              />
+              <div
+                aria-hidden='true'
+                className='absolute inset-0 ring-1 ring-inset ring-white/10 rounded-xl pointer-events-none'
+              />
+
+              <div className='relative z-10 h-full flex flex-col justify-end p-5 sm:p-6'>
+                <div className='flex items-end justify-between gap-4'>
+                  <div>
+                    <div className='flex items-center gap-2 text-xs font-medium text-stone-200 mb-1 tabular-nums'>
+                      <span className='text-primary font-semibold'>03</span>
+                      <span aria-hidden='true' className='text-stone-400'>
+                        ·
+                      </span>
+                      <span>Everyday Essentials</span>
+                      {accessoriesCount > 0 && (
+                        <>
+                          <span aria-hidden='true' className='text-stone-400'>
+                            ·
+                          </span>
+                          <span>
+                            {accessoriesCount}{' '}
+                            {accessoriesCount === 1 ? 'Piece' : 'Pieces'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <h3 className='font-heading font-bold text-xl sm:text-2xl tracking-tight text-white mb-1'>
+                      Accessories
+                    </h3>
+                    <p className='text-xs sm:text-sm text-stone-200/90 leading-snug max-w-xs'>
+                      Laptop sleeves, backpacks, belts, and slim cardholders.
+                    </p>
+                  </div>
+
+                  <span
+                    aria-hidden='true'
+                    className='
+                      w-10 h-10 rounded-full shrink-0 flex items-center justify-center
+                      bg-primary text-[#171412]
+                      transition-transform duration-200 group-hover:scale-105
+                    '
+                  >
+                    <ArrowUpRight className='w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5' />
+                  </span>
+                </div>
+              </div>
+            </Link>
+          </div>
+        </div>
+
+        {/* Sleek Craftsmanship Strip */}
+        <div className='mt-3.5 sm:mt-4 rounded-xl bg-[#171412] text-white px-5 sm:px-6 py-4 grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-0 lg:divide-x lg:divide-white/15'>
+          {CRAFTSMANSHIP_POINTS.map(({ label, detail }) => (
+            <div key={label} className='lg:px-6 lg:first:pl-2 lg:last:pr-2'>
+              <p className='text-sm font-semibold text-primary leading-tight'>
+                {label}
+              </p>
+              <p className='text-xs text-stone-300 mt-0.5'>{detail}</p>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
