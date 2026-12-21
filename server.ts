@@ -283,10 +283,10 @@ async function startServer(): Promise<void> {
 
   // AI Product Description Generator & Polisher (server-side Gemini API)
   app.post('/api/generate-description', rateLimitEmailRoutes, jsonParser, async (req: Request, res: Response) => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({
-        error: 'AI assistant is not configured yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+        error: 'AI assistant is not configured yet. Please select or set a valid GEMINI_API_KEY in Settings > Secrets.',
       });
       return;
     }
@@ -331,27 +331,61 @@ async function startServer(): Promise<void> {
       return;
     }
 
-    try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
-      });
+    const promptInput = buildDescriptionPrompt({
+      mode,
+      tone,
+      instruction,
+      product,
+      existingDescription,
+    });
 
-      const interaction = await ai.interactions.create({
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+    });
+
+    const attemptCreate = async (includeThinkingLevel: boolean) =>
+      ai.interactions.create({
         model: 'gemini-helium',
         system_instruction: DESCRIPTION_SYSTEM_INSTRUCTION,
-        input: buildDescriptionPrompt({
-          mode,
-          tone,
-          instruction,
-          product,
-          existingDescription,
-        }),
-        generation_config: { thinking_level: 'low' },
+        input: promptInput,
+        ...(includeThinkingLevel ? { generation_config: { thinking_level: 'low' } } : {}),
         store: false,
       });
 
-      const description = (interaction.output_text || '').trim();
+    try {
+      let interaction;
+      const maxAttempts = 2;
+      let includeThinkingLevel = true;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          interaction = await attemptCreate(includeThinkingLevel);
+          break;
+        } catch (err) {
+          const e = err as { statusCode?: number; status?: number; body?: string; message?: string };
+          const status = e?.statusCode ?? e?.status;
+          const bodyStr = typeof e?.body === 'string' ? e.body : '';
+          const combined = `${status || ''} ${bodyStr} ${e?.message || ''}`;
+
+          if (
+            attempt < maxAttempts &&
+            status === 400 &&
+            includeThinkingLevel &&
+            /thinking_level|generation_config/i.test(combined)
+          ) {
+            includeThinkingLevel = false;
+            continue;
+          }
+          if (attempt < maxAttempts && (status === 503 || status === 504 || status === 502)) {
+            await new Promise((resolve) => setTimeout(resolve, 900 * attempt));
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      const description = (interaction?.output_text || '').trim();
       if (!description) {
         res.status(502).json({
           error: 'The AI assistant returned an empty response. Please try again.',
@@ -361,18 +395,47 @@ async function startServer(): Promise<void> {
 
       res.status(200).json({ success: true, description });
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unexpected error';
-      console.warn('AI description generation failed:', message);
+      const e = err as { statusCode?: number; status?: number; body?: string; message?: string };
+      const status = e?.statusCode ?? e?.status;
+      const bodyStr = typeof e?.body === 'string' ? e.body : '';
+      const rawMessage = e?.message || 'Unexpected error';
+      const detail = bodyStr || rawMessage;
+      console.warn(`AI description generation failed (${status || 'unknown'}):`, detail);
 
-      if (message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED') || message.includes('403')) {
+      if (
+        status === 403 ||
+        detail.includes('API_KEY_INVALID') ||
+        detail.includes('PERMISSION_DENIED')
+      ) {
         res.status(502).json({
           error: 'Please check your GEMINI_API_KEY configuration in Settings > Secrets.',
         });
         return;
       }
-      if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
+      if (status === 429 || detail.includes('RESOURCE_EXHAUSTED')) {
         res.status(429).json({
           error: 'AI request quota reached temporarily. Please wait a moment and try again.',
+        });
+        return;
+      }
+      if (status === 503 || detail.includes('service_unavailable')) {
+        res.status(503).json({
+          error: 'The AI service is temporarily busy. Please try again in a few seconds.',
+        });
+        return;
+      }
+      if (status === 400) {
+        let apiMsg = '';
+        try {
+          const parsed = JSON.parse(bodyStr);
+          if (typeof parsed?.error?.message === 'string') {
+            apiMsg = parsed.error.message;
+          }
+        } catch {
+          apiMsg = '';
+        }
+        res.status(400).json({
+          error: apiMsg || 'Unable to process this product description request. Please review your fields and try again.',
         });
         return;
       }
