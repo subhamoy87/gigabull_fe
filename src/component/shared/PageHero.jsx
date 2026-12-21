@@ -15,7 +15,9 @@ export default function PageHero({
   return (
     <section
       className={`relative w-full overflow-hidden bg-[#12100d] ${
-        compact ? 'min-h-[210px] sm:min-h-[240px]' : 'min-h-[240px] sm:min-h-[290px]'
+        compact
+          ? 'min-h-[230px] sm:min-h-[270px] lg:min-h-[290px]'
+          : 'min-h-[270px] sm:min-h-[330px] lg:min-h-[360px]'
       } flex items-end`}
     >
       {image && (
@@ -23,18 +25,18 @@ export default function PageHero({
           src={image}
           alt={imageAlt || title}
           referrerPolicy='no-referrer'
-          className='absolute inset-0 w-full h-full object-cover object-center opacity-55'
+          className='absolute inset-0 w-full h-full object-cover object-center opacity-95'
         />
       )}
 
-      {/* Measured dark obsidian scrim matching Homepage hero */}
+      {/* Subtle left-weighted scrim to keep copy crisp without darkening the photography */}
       <div
         aria-hidden='true'
-        className='absolute inset-0 bg-gradient-to-r from-[#12100d]/95 via-[#12100d]/78 to-[#12100d]/42'
+        className='absolute inset-0 bg-gradient-to-r from-[#12100d]/76 via-[#12100d]/32 to-transparent'
       />
       <div
         aria-hidden='true'
-        className='absolute inset-0 bg-gradient-to-t from-[#12100d]/85 via-transparent to-[#12100d]/35'
+        className='absolute inset-0 bg-gradient-to-t from-[#12100d]/38 via-transparent to-transparent'
       />
       <div
         aria-hidden='true'
