@@ -68,7 +68,7 @@ export const SiteDataProvider = ({ children }) => {
         }
       }
       return defaultProductsData;
-    } catch (e) {
+    } catch {
       return defaultProductsData;
     }
   });
@@ -78,7 +78,7 @@ export const SiteDataProvider = ({ children }) => {
     try {
       const storedCompany = localStorage.getItem('gigabull_company');
       return storedCompany ? JSON.parse(storedCompany) : DEFAULT_COMPANY;
-    } catch (e) {
+    } catch {
       return DEFAULT_COMPANY;
     }
   });
@@ -91,7 +91,7 @@ export const SiteDataProvider = ({ children }) => {
     try {
       const storedDocs = localStorage.getItem('gigabull_documents_meta');
       return storedDocs ? { ...DEFAULT_DOCUMENTS, ...JSON.parse(storedDocs) } : DEFAULT_DOCUMENTS;
-    } catch (e) {
+    } catch {
       return DEFAULT_DOCUMENTS;
     }
   });
@@ -251,7 +251,14 @@ export const SiteDataProvider = ({ children }) => {
 
   // 6. Admin Authentication & Session State
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return sessionStorage.getItem('gigabull_admin_session') === 'true';
+    try {
+      return (
+        sessionStorage.getItem('gigabull_admin_session') === 'true' ||
+        localStorage.getItem('gigabull_admin_session') === 'true'
+      );
+    } catch {
+      return false;
+    }
   });
 
   // Clear legacy localStorage & sessionStorage document keys to eliminate stale cache
@@ -304,8 +311,23 @@ export const SiteDataProvider = ({ children }) => {
     }
   }, [documents]);
 
+  const persistAdminSession = (rememberMe = false) => {
+    try {
+      if (rememberMe) {
+        localStorage.setItem('gigabull_admin_session', 'true');
+        sessionStorage.removeItem('gigabull_admin_session');
+      } else {
+        sessionStorage.setItem('gigabull_admin_session', 'true');
+        localStorage.removeItem('gigabull_admin_session');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    setIsAuthenticated(true);
+  };
+
   // Admin Authentication (Strict Supabase DB hash check with zero fallthrough when configured)
-  const login = async (password) => {
+  const login = async (password, rememberMe = false) => {
     const inputHash = await hashPassword(password);
 
     // 1. Try Supabase site_settings table ('admin_config')
@@ -317,11 +339,14 @@ export const SiteDataProvider = ({ children }) => {
           .eq('key', 'admin_config')
           .maybeSingle();
 
+        if (error) {
+          console.warn('Supabase admin_config lookup warning:', error.message);
+        }
+
         if (data && data.data && data.data.passwordHash) {
           // Supabase admin_config record is authoritative
           if (inputHash === data.data.passwordHash) {
-            sessionStorage.setItem('gigabull_admin_session', 'true');
-            setIsAuthenticated(true);
+            persistAdminSession(rememberMe);
             return true;
           } else {
             // Password does not match updated Supabase hash -> Reject immediately!
@@ -335,8 +360,7 @@ export const SiteDataProvider = ({ children }) => {
 
     // 2. Fallback only if Supabase is unconfigured or admin_config row does not exist yet
     if (inputHash === ADMIN_CONFIG.passwordHash) {
-      sessionStorage.setItem('gigabull_admin_session', 'true');
-      setIsAuthenticated(true);
+      persistAdminSession(rememberMe);
       return true;
     }
 
@@ -344,8 +368,13 @@ export const SiteDataProvider = ({ children }) => {
   };
 
   const logout = () => {
-    sessionStorage.removeItem('gigabull_admin_session');
-    sessionStorage.removeItem('gigabull_admin_active_tab');
+    try {
+      sessionStorage.removeItem('gigabull_admin_session');
+      localStorage.removeItem('gigabull_admin_session');
+      sessionStorage.removeItem('gigabull_admin_active_tab');
+    } catch {
+      // Ignore storage errors
+    }
     setIsAuthenticated(false);
   };
 
@@ -389,7 +418,7 @@ export const SiteDataProvider = ({ children }) => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ newHash }),
       });
-    } catch (err) {
+    } catch {
       // Ignored when running on production hosting
     }
 
@@ -515,32 +544,22 @@ export const SiteDataProvider = ({ children }) => {
   };
 
   const addProduct = async (categoryName, newProduct) => {
-    let nextData = [];
-    setProductsData((prev) => {
-      let categoryExists = false;
-      const updated = prev.map((cat) => {
-        if (cat.category === categoryName) {
-          categoryExists = true;
-          return {
-            ...cat,
-            products: [newProduct, ...cat.products],
-          };
-        }
-        return cat;
-      });
-
-      nextData = categoryExists
-        ? updated
-        : [
-          ...prev,
+    const categoryExists = productsData.some((cat) => cat.category === categoryName);
+    const nextData = categoryExists
+      ? productsData.map((cat) =>
+          cat.category === categoryName
+            ? { ...cat, products: [newProduct, ...cat.products] }
+            : cat
+        )
+      : [
+          ...productsData,
           {
             category: categoryName,
             products: [newProduct],
           },
         ];
 
-      return nextData;
-    });
+    setProductsData(nextData);
 
     // Save to Supabase DB
     if (isSupabaseConfigured()) {
@@ -611,19 +630,17 @@ export const SiteDataProvider = ({ children }) => {
       console.warn('Dev API delete image note:', err);
     }
 
-    let nextData = [];
-    setProductsData((prev) => {
-      nextData = prev.map((cat) => {
-        if (cat.category === categoryName) {
-          return {
-            ...cat,
-            products: cat.products.filter((p) => p.slug !== productSlug),
-          };
-        }
-        return cat;
-      });
-      return nextData;
+    const nextData = productsData.map((cat) => {
+      if (cat.category === categoryName) {
+        return {
+          ...cat,
+          products: cat.products.filter((p) => p.slug !== productSlug),
+        };
+      }
+      return cat;
     });
+
+    setProductsData(nextData);
 
     if (nextData.length > 0) {
       await saveProductsToDisk(nextData);
@@ -631,16 +648,24 @@ export const SiteDataProvider = ({ children }) => {
   };
 
   const updateCompany = async (updates) => {
-    setCompany((prev) => {
-      const nextCompany = { ...prev, ...updates };
-      if (isSupabaseConfigured()) {
-        supabase
+    const nextCompany = { ...company, ...updates };
+    setCompany(nextCompany);
+
+    if (isSupabaseConfigured()) {
+      try {
+        const { error } = await supabase
           .from('site_settings')
-          .upsert({ key: 'company', data: nextCompany }, { onConflict: 'key' })
-          .catch((err) => console.warn('Error saving company to Supabase:', err));
+          .upsert({ key: 'company', data: nextCompany }, { onConflict: 'key' });
+        if (error) {
+          console.warn('Error saving company to Supabase:', error.message);
+          return { success: false, message: error.message };
+        }
+      } catch (err) {
+        console.warn('Error saving company to Supabase:', err);
+        return { success: false, message: err.message };
       }
-      return nextCompany;
-    });
+    }
+    return { success: true };
   };
 
   const updateDocuments = async (updates) => {
@@ -665,21 +690,29 @@ export const SiteDataProvider = ({ children }) => {
       console.warn('IDB purge and save note:', err);
     }
 
-    setDocuments((prev) => {
-      const nextDocs = { ...prev, ...updates };
-      if (isSupabaseConfigured()) {
-        supabase
+    const nextDocs = { ...documents, ...updates };
+    setDocuments(nextDocs);
+
+    if (isSupabaseConfigured()) {
+      try {
+        const { error } = await supabase
           .from('site_settings')
-          .upsert({ key: 'documents', data: nextDocs }, { onConflict: 'key' })
-          .catch((err) => console.warn('Error saving documents to Supabase:', err));
+          .upsert({ key: 'documents', data: nextDocs }, { onConflict: 'key' });
+        if (error) console.warn('Error saving documents to Supabase:', error.message);
+      } catch (err) {
+        console.warn('Error saving documents to Supabase:', err);
       }
-      fetch(SAVE_DOCUMENTS_API_URL, {
+    }
+
+    try {
+      await fetch(SAVE_DOCUMENTS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ documents: nextDocs }),
-      }).catch((err) => console.warn('Error saving documents to server:', err));
-      return nextDocs;
-    });
+      });
+    } catch (err) {
+      console.warn('Error saving documents to server:', err);
+    }
   };
 
   // Upload PDF file to Supabase Storage Bucket ('site-documents') with automatic overwrite
@@ -693,7 +726,7 @@ export const SiteDataProvider = ({ children }) => {
       const filePath = docType === 'certificate' ? 'pdfs/rcmc-certificate.pdf' : 'pdfs/gigabull-brochure.pdf';
 
       // 1. Upload & Overwrite in place with explicit PDF content-type
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from('site-documents')
         .upload(filePath, file, {
           cacheControl: '0',
@@ -782,20 +815,26 @@ export const SiteDataProvider = ({ children }) => {
   };
 
   // Backup & Reset
-  const resetToDefaults = () => {
-    if (window.confirm('Are you sure you want to reset all site data, products, and documents to defaults?')) {
-      localStorage.removeItem('gigabull_products');
-      deleteIDBItem('gigabull_products').catch(() => {});
-      localStorage.removeItem('gigabull_company');
-      localStorage.removeItem('gigabull_contact');
-      localStorage.removeItem('gigabull_page_content');
-      localStorage.removeItem('gigabull_documents');
-      localStorage.removeItem('gigabull_admin_password_hash');
-      setProductsData(defaultProductsData);
-      setCompany(DEFAULT_COMPANY);
-      setDocuments(DEFAULT_DOCUMENTS);
+  const resetToDefaults = (options = {}) => {
+    const confirmed = options.skipConfirm
+      ? true
+      : window.confirm('Are you sure you want to reset all site data, products, and documents to defaults?');
+    if (!confirmed) return false;
+
+    localStorage.removeItem('gigabull_products');
+    deleteIDBItem('gigabull_products').catch(() => {});
+    localStorage.removeItem('gigabull_company');
+    localStorage.removeItem('gigabull_contact');
+    localStorage.removeItem('gigabull_page_content');
+    localStorage.removeItem('gigabull_documents');
+    localStorage.removeItem('gigabull_admin_password_hash');
+    setProductsData(defaultProductsData);
+    setCompany(DEFAULT_COMPANY);
+    setDocuments(DEFAULT_DOCUMENTS);
+    if (!options.silent) {
       alert('Site data reset to original defaults!');
     }
+    return true;
   };
 
   const exportData = () => {
@@ -815,17 +854,21 @@ export const SiteDataProvider = ({ children }) => {
     downloadAnchor.remove();
   };
 
-  const importData = (jsonString) => {
+  const importData = (jsonString, options = {}) => {
     try {
       const parsed = JSON.parse(jsonString);
+      if (!parsed || typeof parsed !== 'object') {
+        if (!options.silent) alert('Invalid JSON file format.');
+        return { success: false, message: 'Invalid backup JSON structure.' };
+      }
       if (parsed.productsData) setProductsData(parsed.productsData);
       if (parsed.company) setCompany(parsed.company);
       if (parsed.documents) setDocuments(parsed.documents);
-      alert('Data imported successfully!');
-      return true;
-    } catch (e) {
-      alert('Invalid JSON file format.');
-      return false;
+      if (!options.silent) alert('Data imported successfully!');
+      return { success: true, message: 'Backup imported successfully.' };
+    } catch {
+      if (!options.silent) alert('Invalid JSON file format.');
+      return { success: false, message: 'Could not parse JSON backup file.' };
     }
   };
 

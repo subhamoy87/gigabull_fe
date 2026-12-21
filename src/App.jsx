@@ -38,7 +38,14 @@ const App = () => {
         <ScrollToTop />
         <Routes>
         {/* Admin Route standalone without main header/footer layout */}
-        <Route path='/admin' element={<AdminPage />} />
+        <Route
+          path='/admin'
+          element={
+            <ErrorBoundary>
+              <AdminPage />
+            </ErrorBoundary>
+          }
+        />
 
         {/* Public Routes with MainLayout */}
         <Route
