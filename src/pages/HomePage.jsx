@@ -4,6 +4,7 @@ import HomeCategories from '../component/home/HomeCategories';
 import HomeProductsShowcase from '../component/home/HomeProductsShowcase';
 import HomeParallex from '../component/home/HomeParallex';
 import HomeCustomerReviews from '../component/home/HomeCustomerReviews';
+import HomeClientele from '../component/home/HomeClientele';
 // import HomePremiumAccessories from '../component/home/HomePremiumAccessories';
 import { PING_API_URL } from '../config/config';
 
@@ -32,6 +33,7 @@ const HomePage = () => {
       <HomeProductsShowcase />
       <HomeParallex />
       <HomeCustomerReviews />
+      <HomeClientele />
     </>
   );
 };
