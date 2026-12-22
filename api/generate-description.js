@@ -64,10 +64,12 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' });
   }
 
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const rawKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  const apiKey = rawKey.replace(/^["']|["']$/g, '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return res.status(503).json({
-      error: 'AI assistant is not configured yet. Please select or set a valid GEMINI_API_KEY in your server environment or Settings > Secrets.',
+      error:
+        'AI assistant needs GEMINI_API_KEY added in your hosting Environment Variables (e.g., Vercel → Project Settings → Environment Variables, then Redeploy).',
     });
   }
 
@@ -178,7 +180,7 @@ export default async function handler(req, res) {
       detail.includes('PERMISSION_DENIED')
     ) {
       return res.status(502).json({
-        error: 'Please check your GEMINI_API_KEY configuration in Settings > Secrets.',
+        error: 'Your GEMINI_API_KEY was rejected. Verify it in your hosting Environment Variables (e.g., Vercel → Project Settings → Environment Variables) and Redeploy.',
       });
     }
     if (status === 429 || detail.includes('RESOURCE_EXHAUSTED')) {

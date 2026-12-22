@@ -283,10 +283,12 @@ async function startServer(): Promise<void> {
 
   // AI Product Description Generator & Polisher (server-side Gemini API)
   app.post('/api/generate-description', rateLimitEmailRoutes, jsonParser, async (req: Request, res: Response) => {
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const rawKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+    const apiKey = rawKey.replace(/^["']|["']$/g, '').trim();
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
       res.status(503).json({
-        error: 'AI assistant is not configured yet. Please select or set a valid GEMINI_API_KEY in Settings > Secrets.',
+        error:
+          'AI assistant needs GEMINI_API_KEY added in Settings > Secrets (or your hosting Environment Variables, then Redeploy).',
       });
       return;
     }
@@ -408,7 +410,7 @@ async function startServer(): Promise<void> {
         detail.includes('PERMISSION_DENIED')
       ) {
         res.status(502).json({
-          error: 'Please check your GEMINI_API_KEY configuration in Settings > Secrets.',
+          error: 'Your GEMINI_API_KEY was rejected. Verify it in Settings > Secrets (or your hosting Environment Variables) and Redeploy.',
         });
         return;
       }

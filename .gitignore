@@ -25,3 +25,6 @@ migration-backup/
 *.njsproj
 *.sln
 *.sw?
+
+# Uploaded reference screenshots (never commit to GitHub)
+public/assets/aistudio/
