@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSiteData } from '../../context/SiteDataContext';
+import { sortFeaturedProducts } from '../../utils/featuredOrder';
 
 const FILTER_TABS = [
   { key: 'featured', label: 'Featured', route: '/mens-collection', ctaLabel: 'Browse All Collections' },
@@ -11,7 +12,7 @@ const FILTER_TABS = [
 ];
 
 export default function HomeProductsShowcase() {
-  const { productsData } = useSiteData();
+  const { productsData, featuredOrder } = useSiteData();
   const [activeFilter, setActiveFilter] = useState('featured');
   const [failedImages, setFailedImages] = useState({});
 
@@ -25,7 +26,10 @@ export default function HomeProductsShowcase() {
 
   const displayedProducts = useMemo(() => {
     const sortByPriority = (items) => {
-      const showcase = items.filter((p) => p.isShowcase);
+      const showcase = sortFeaturedProducts(
+        items.filter((p) => p.isShowcase),
+        featuredOrder
+      );
       const model = items.filter((p) => !p.isShowcase && p.isModelImage);
       const rest = items.filter((p) => !p.isShowcase && !p.isModelImage);
       return [...showcase, ...model, ...rest];
@@ -34,7 +38,7 @@ export default function HomeProductsShowcase() {
     if (activeFilter === 'featured') {
       const showcase = allProducts.filter((p) => p.isShowcase);
       if (showcase.length > 0) {
-        return showcase;
+        return sortFeaturedProducts(showcase, featuredOrder);
       }
       const modelImages = allProducts.filter((p) => p.isModelImage);
       return (modelImages.length > 0 ? modelImages : allProducts).slice(0, 8);
@@ -44,7 +48,7 @@ export default function HomeProductsShowcase() {
       (p) => p.categoryName === activeFilter
     );
     return sortByPriority(categoryItems).slice(0, 8);
-  }, [allProducts, activeFilter]);
+  }, [allProducts, activeFilter, featuredOrder]);
 
   const activeTab =
     FILTER_TABS.find((tab) => tab.key === activeFilter) || FILTER_TABS[0];

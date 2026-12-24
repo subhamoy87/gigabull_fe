@@ -36,6 +36,7 @@ export default function ProductEditorModal({
   onSave,
   onClose,
   onNotify,
+  featuredCount = 0,
 }) {
   const [aiTone, setAiTone] = useState('luxury');
   const [aiInstruction, setAiInstruction] = useState('');
@@ -329,37 +330,73 @@ export default function ProductEditorModal({
             </h3>
 
             <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-              <label
-                htmlFor='modalIsShowcase'
-                className={`p-3.5 rounded-xl border flex items-start gap-3 cursor-pointer transition-colors ${
+              <div
+                className={`p-3.5 rounded-xl border transition-colors ${
                   productForm.isShowcase
                     ? 'bg-white border-[#171412] shadow-xs'
                     : 'bg-[#faf8f3] border-[#e3d9c5] hover:border-[#b8aa92]'
                 }`}
               >
-                <input
-                  type='checkbox'
-                  id='modalIsShowcase'
-                  disabled={isSaving}
-                  checked={!!productForm.isShowcase}
-                  onChange={(e) =>
-                    setProductForm((p) => ({
-                      ...p,
-                      isShowcase: e.target.checked,
-                    }))
-                  }
-                  className='w-4 h-4 mt-0.5 accent-[#171412] rounded cursor-pointer'
-                />
-                <span>
-                  <span className='block text-xs font-semibold text-[#171412]'>
-                    Homepage Showcase
+                <label
+                  htmlFor='modalIsShowcase'
+                  className='flex items-start gap-3 cursor-pointer'
+                >
+                  <input
+                    type='checkbox'
+                    id='modalIsShowcase'
+                    disabled={isSaving}
+                    checked={!!productForm.isShowcase}
+                    onChange={(e) =>
+                      setProductForm((p) => ({
+                        ...p,
+                        isShowcase: e.target.checked,
+                        featuredPosition:
+                          e.target.checked && !p.featuredPosition
+                            ? String(featuredCount + 1)
+                            : p.featuredPosition,
+                      }))
+                    }
+                    className='w-4 h-4 mt-0.5 accent-[#171412] rounded cursor-pointer'
+                  />
+                  <span>
+                    <span className='block text-xs font-semibold text-[#171412]'>
+                      Homepage Showcase
+                    </span>
+                    <span className='block text-[11px] text-[#6d6252] mt-0.5'>
+                      Highlight this item in the Our Products section on the home
+                      page.
+                    </span>
                   </span>
-                  <span className='block text-[11px] text-[#6d6252] mt-0.5'>
-                    Highlight this item in the Our Products section on the home
-                    page.
-                  </span>
-                </span>
-              </label>
+                </label>
+
+                {productForm.isShowcase && (
+                  <div className='mt-3 pt-3 border-t border-[#efe9dc] flex items-center justify-between gap-3'>
+                    <label
+                      htmlFor='modalFeaturedPosition'
+                      className='text-[11px] font-semibold text-[#5f5546]'
+                    >
+                      Homepage Serial No.
+                    </label>
+                    <input
+                      id='modalFeaturedPosition'
+                      type='number'
+                      min={1}
+                      max={Math.max(1, editingProduct?.isShowcase ? featuredCount : featuredCount + 1)}
+                      step={1}
+                      disabled={isSaving}
+                      value={productForm.featuredPosition ?? ''}
+                      onChange={(e) =>
+                        setProductForm((p) => ({
+                          ...p,
+                          featuredPosition: e.target.value,
+                        }))
+                      }
+                      placeholder={String(Math.max(1, editingProduct?.isShowcase ? featuredCount : featuredCount + 1))}
+                      className='w-20 px-2.5 py-1.5 rounded-lg bg-[#faf8f3] border border-[#e3d9c5] text-xs font-semibold text-[#171412] tabular-nums text-center focus:outline-none focus:bg-white focus:border-[#171412] focus:ring-2 focus:ring-primary/35'
+                    />
+                  </div>
+                )}
+              </div>
 
               <label
                 htmlFor='modalIsModelImage'

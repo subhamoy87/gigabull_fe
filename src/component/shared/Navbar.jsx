@@ -54,31 +54,56 @@ export default function Navbar() {
 
   return (
     <header className='w-full sticky top-0 z-50'>
-      {/* Slim Utility Contact Bar (Desktop) */}
+      {/* Slim Brand Endorsement Strip (Mobile — Google Business Profile clarity) */}
+      <div className='md:hidden bg-[#0f0d0b] border-b border-white/10'>
+        <Link
+          to='/about'
+          className='h-7 px-3 flex items-center justify-center gap-1.5 text-[11px] tracking-[0.04em] text-stone-300 hover:text-stone-100 transition-colors'
+        >
+          <span>A Brand of</span>
+          <span className='font-semibold text-primary whitespace-nowrap'>
+            Shivansh International
+          </span>
+        </Link>
+      </div>
+
+      {/* Slim Utility Contact & Parent Brand Bar (Desktop) */}
       <div className='hidden md:block bg-[#0f0d0b] border-b border-white/10'>
-        <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between'>
-          <div className='flex items-center gap-5 text-xs text-stone-300'>
+        <div className='max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between gap-4'>
+          <div className='flex items-center gap-4 text-xs text-stone-300 min-w-0'>
+            <Link
+              to='/about'
+              className='inline-flex items-center gap-1.5 text-[11px] tracking-[0.05em] text-stone-300 hover:text-white transition-colors whitespace-nowrap shrink-0'
+            >
+              <span>A Brand of</span>
+              <span className='font-semibold text-primary'>
+                Shivansh International
+              </span>
+            </Link>
+            <span aria-hidden='true' className='text-white/20 hidden md:inline'>
+              |
+            </span>
             <a
               href={`mailto:${email}`}
-              className='inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0'
+              className='hidden md:inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0'
             >
               <Mail className='w-3.5 h-3.5 text-primary' />
               <span>{email}</span>
             </a>
-            <span aria-hidden='true' className='text-white/20'>
+            <span aria-hidden='true' className='text-white/20 hidden lg:inline'>
               |
             </span>
             <a
               href={`tel:${cleanPhone}`}
-              className='inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0 tabular-nums'
+              className='hidden lg:inline-flex items-center gap-1.5 hover:text-primary transition-colors whitespace-nowrap shrink-0 tabular-nums'
             >
               <Phone className='w-3.5 h-3.5 text-primary' />
               <span>{phone}</span>
             </a>
           </div>
 
-          <div className='flex items-center gap-4 text-stone-300'>
-            <span className='text-[11px] tracking-[0.06em] text-stone-400 hidden lg:inline whitespace-nowrap'>
+          <div className='flex items-center gap-4 text-stone-300 shrink-0'>
+            <span className='text-[11px] tracking-[0.06em] text-stone-400 hidden xl:inline whitespace-nowrap'>
               Genuine Leather · Worldwide Export
             </span>
             <div className='flex items-center gap-3'>

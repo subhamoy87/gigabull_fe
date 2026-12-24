@@ -96,6 +96,17 @@ export const SiteDataProvider = ({ children }) => {
     }
   });
 
+  // 6. Homepage Featured Product Serial Order (array of product slugs)
+  const [featuredOrder, setFeaturedOrder] = useState(() => {
+    try {
+      const stored = localStorage.getItem('gigabull_featured_order');
+      const parsed = stored ? JSON.parse(stored) : [];
+      return Array.isArray(parsed) ? parsed.filter((s) => typeof s === 'string' && s) : [];
+    } catch {
+      return [];
+    }
+  });
+
   // Helper: Fetch products from Supabase database
   const fetchSupabaseProducts = async () => {
     if (!isSupabaseConfigured()) return null;
@@ -140,6 +151,15 @@ export const SiteDataProvider = ({ children }) => {
       data.forEach((row) => {
         if (row.key === 'company' && row.data) setCompany((prev) => ({ ...prev, ...row.data }));
         if (row.key === 'documents' && row.data) setDocuments((prev) => ({ ...prev, ...row.data }));
+        if (row.key === 'featured_order' && Array.isArray(row.data?.slugs)) {
+          const cleanSlugs = row.data.slugs.filter((s) => typeof s === 'string' && s);
+          setFeaturedOrder(cleanSlugs);
+          try {
+            localStorage.setItem('gigabull_featured_order', JSON.stringify(cleanSlugs));
+          } catch {
+            // Ignore storage errors
+          }
+        }
       });
     } catch (err) {
       console.warn('Error fetching Supabase settings:', err);
@@ -503,6 +523,14 @@ export const SiteDataProvider = ({ children }) => {
 
     setProductsData(nextData);
 
+    // Keep featured order synced when slug changes or item is un-featured
+    if (featuredOrder.includes(productSlug) && (targetSlug !== productSlug || !cleanProduct.isShowcase)) {
+      const nextOrder = cleanProduct.isShowcase
+        ? featuredOrder.map((s) => (s === productSlug ? targetSlug : s))
+        : featuredOrder.filter((s) => s !== productSlug);
+      await updateFeaturedOrder(nextOrder);
+    }
+
     // Save to Supabase DB
     if (isSupabaseConfigured()) {
       try {
@@ -642,9 +670,41 @@ export const SiteDataProvider = ({ children }) => {
 
     setProductsData(nextData);
 
+    if (featuredOrder.includes(productSlug)) {
+      await updateFeaturedOrder(featuredOrder.filter((s) => s !== productSlug));
+    }
+
     if (nextData.length > 0) {
       await saveProductsToDisk(nextData);
     }
+  };
+
+  const updateFeaturedOrder = async (nextSlugs) => {
+    const cleanSlugs = Array.from(
+      new Set((Array.isArray(nextSlugs) ? nextSlugs : []).filter((s) => typeof s === 'string' && s.trim()))
+    );
+    setFeaturedOrder(cleanSlugs);
+    try {
+      localStorage.setItem('gigabull_featured_order', JSON.stringify(cleanSlugs));
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (isSupabaseConfigured()) {
+      try {
+        const { error } = await supabase
+          .from('site_settings')
+          .upsert({ key: 'featured_order', data: { slugs: cleanSlugs } }, { onConflict: 'key' });
+        if (error) {
+          console.warn('Error saving featured order to Supabase:', error.message);
+          return { success: false, message: error.message };
+        }
+      } catch (err) {
+        console.warn('Error saving featured order to Supabase:', err);
+        return { success: false, message: err.message };
+      }
+    }
+    return { success: true };
   };
 
   const updateCompany = async (updates) => {
@@ -827,10 +887,12 @@ export const SiteDataProvider = ({ children }) => {
     localStorage.removeItem('gigabull_contact');
     localStorage.removeItem('gigabull_page_content');
     localStorage.removeItem('gigabull_documents');
+    localStorage.removeItem('gigabull_featured_order');
     localStorage.removeItem('gigabull_admin_password_hash');
     setProductsData(defaultProductsData);
     setCompany(DEFAULT_COMPANY);
     setDocuments(DEFAULT_DOCUMENTS);
+    setFeaturedOrder([]);
     if (!options.silent) {
       alert('Site data reset to original defaults!');
     }
@@ -843,6 +905,7 @@ export const SiteDataProvider = ({ children }) => {
       company,
       contact,
       documents,
+      featuredOrder,
       exportedAt: new Date().toISOString(),
     };
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(backup, null, 2));
@@ -864,6 +927,9 @@ export const SiteDataProvider = ({ children }) => {
       if (parsed.productsData) setProductsData(parsed.productsData);
       if (parsed.company) setCompany(parsed.company);
       if (parsed.documents) setDocuments(parsed.documents);
+      if (Array.isArray(parsed.featuredOrder)) {
+        updateFeaturedOrder(parsed.featuredOrder);
+      }
       if (!options.silent) alert('Data imported successfully!');
       return { success: true, message: 'Backup imported successfully.' };
     } catch {
@@ -888,6 +954,8 @@ export const SiteDataProvider = ({ children }) => {
         deleteProduct,
         updateCompany,
         updateDocuments,
+        featuredOrder,
+        updateFeaturedOrder,
         uploadPdfToSupabase,
         uploadImageToSupabase,
         deleteStorageImagesByUrl,

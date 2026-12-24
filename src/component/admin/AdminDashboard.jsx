@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   Copy,
   Database,
   Download,
@@ -31,7 +33,13 @@ import {
 import { useSiteData } from '../../context/SiteDataContext';
 import { convertImageToWebP } from '../../lib/utils';
 import { seedSupabaseCatalog } from '../../utils/supabaseSeeder';
+import {
+  getOrderedFeaturedSlugs,
+  moveFeaturedSlugToPosition,
+  sortFeaturedProducts,
+} from '../../utils/featuredOrder';
 import { AdminThumbnail, AdminToast, ConfirmDialog } from './AdminUI';
+import FeaturedReorderList from './FeaturedReorderList';
 import ProductEditorModal from './ProductEditorModal';
 
 const CATEGORIES = ["Men's Collection", "Women's Collection", 'Accessories'];
@@ -47,6 +55,7 @@ const EMPTY_PRODUCT_FORM = {
   slug: '',
   tags: 'leather, wallet, genuine',
   isShowcase: false,
+  featuredPosition: '',
   isModelImage: false,
   images: [''],
   details: {
@@ -100,6 +109,52 @@ function formatFileSize(bytes) {
   return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+function FeaturedPositionInput({ position, max, disabled, productName, onCommit }) {
+  const [draft, setDraft] = useState(String(position));
+
+  useEffect(() => {
+    setDraft(String(position));
+  }, [position]);
+
+  const commit = () => {
+    const parsed = Number.parseInt(draft, 10);
+    if (Number.isNaN(parsed)) {
+      setDraft(String(position));
+      return;
+    }
+    const clamped = Math.min(Math.max(parsed, 1), Math.max(1, max));
+    setDraft(String(clamped));
+    if (clamped !== position) {
+      onCommit(clamped);
+    }
+  };
+
+  return (
+    <input
+      type='number'
+      min={1}
+      max={Math.max(1, max)}
+      step={1}
+      disabled={disabled}
+      value={draft}
+      aria-label={`Featured serial number for ${productName}`}
+      title='Set homepage serial number and press Enter'
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        } else if (e.key === 'Escape') {
+          setDraft(String(position));
+          e.currentTarget.blur();
+        }
+      }}
+      className='w-12 px-1.5 py-1 rounded-lg bg-[#faf8f3] border border-[#dfd4c0] text-xs font-bold text-[#171412] tabular-nums text-center focus:outline-none focus:bg-white focus:border-[#171412] focus:ring-2 focus:ring-primary/35 disabled:opacity-60'
+    />
+  );
+}
+
 const AdminDashboard = () => {
   const {
     productsData,
@@ -112,6 +167,8 @@ const AdminDashboard = () => {
     addProduct,
     deleteProduct,
     updateCompany,
+    featuredOrder,
+    updateFeaturedOrder,
     uploadPdfToSupabase,
     uploadImageToSupabase,
     deleteStorageImagesByUrl,
@@ -195,6 +252,7 @@ const AdminDashboard = () => {
   const [featureFilter, setFeatureFilter] = useState('all'); // 'all' | 'showcase' | 'model'
   const [productSearch, setProductSearch] = useState('');
   const [togglingSlug, setTogglingSlug] = useState(null);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
 
   // Product modal state
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -256,9 +314,20 @@ const AdminDashboard = () => {
 
   const totalProductsCount = allProducts.length;
   const showcaseProducts = useMemo(
-    () => allProducts.filter((p) => !!p.isShowcase),
-    [allProducts]
+    () =>
+      sortFeaturedProducts(
+        allProducts.filter((p) => !!p.isShowcase),
+        featuredOrder
+      ),
+    [allProducts, featuredOrder]
   );
+  const featuredPositionMap = useMemo(() => {
+    const map = new Map();
+    showcaseProducts.forEach((p, idx) => {
+      if (p.slug) map.set(p.slug, idx + 1);
+    });
+    return map;
+  }, [showcaseProducts]);
   const modelPhotoCount = useMemo(
     () => allProducts.filter((p) => !!p.isModelImage).length,
     [allProducts]
@@ -273,13 +342,11 @@ const AdminDashboard = () => {
   }, [productsData, totalProductsCount]);
 
   const filteredProducts = useMemo(() => {
-    let list = allProducts;
+    let list = featureFilter === 'showcase' ? showcaseProducts : allProducts;
     if (selectedCategoryFilter !== 'All') {
       list = list.filter((p) => p.categoryName === selectedCategoryFilter);
     }
-    if (featureFilter === 'showcase') {
-      list = list.filter((p) => !!p.isShowcase);
-    } else if (featureFilter === 'model') {
+    if (featureFilter === 'model') {
       list = list.filter((p) => !!p.isModelImage);
     }
     if (productSearch.trim()) {
@@ -294,7 +361,7 @@ const AdminDashboard = () => {
       );
     }
     return list;
-  }, [allProducts, selectedCategoryFilter, featureFilter, productSearch]);
+  }, [allProducts, showcaseProducts, selectedCategoryFilter, featureFilter, productSearch]);
 
   const todayFormatted = useMemo(() => {
     try {
@@ -329,6 +396,9 @@ const AdminDashboard = () => {
       name: prod.name || '',
       slug: prod.slug || '',
       isShowcase: !!prod.isShowcase,
+      featuredPosition: prod.isShowcase
+        ? String(featuredPositionMap.get(prod.slug) || showcaseProducts.length + 1)
+        : '',
       isModelImage: !!prod.isModelImage,
       tags: Array.isArray(prod.tags) ? prod.tags.join(', ') : prod.tags || '',
       images: prod.images && prod.images.length > 0 ? [...prod.images] : [''],
@@ -355,6 +425,7 @@ const AdminDashboard = () => {
       name: prod.name ? `${prod.name} (Copy)` : '',
       slug: prod.slug ? `${prod.slug}-copy-${Date.now().toString(36).slice(-4)}` : '',
       isShowcase: !!prod.isShowcase,
+      featuredPosition: prod.isShowcase ? String(showcaseProducts.length + 1) : '',
       isModelImage: !!prod.isModelImage,
       tags: Array.isArray(prod.tags) ? prod.tags.join(', ') : prod.tags || '',
       images: prod.images && prod.images.length > 0 ? [...prod.images] : [''],
@@ -530,9 +601,29 @@ const AdminDashboard = () => {
 
       if (editingProduct) {
         await updateProduct(editingProduct.categoryName, editingProduct.slug, formattedProduct);
+        if (formattedProduct.isShowcase && productForm.featuredPosition) {
+          const baseSlugs = getOrderedFeaturedSlugs(showcaseProducts, featuredOrder).map((s) =>
+            s === editingProduct.slug ? generatedSlug : s
+          );
+          const nextSlugs = moveFeaturedSlugToPosition(
+            baseSlugs,
+            generatedSlug,
+            productForm.featuredPosition
+          );
+          await updateFeaturedOrder(nextSlugs);
+        }
         showToast(`Updated "${formattedProduct.name}".`);
       } else {
         await addProduct(productForm.category, formattedProduct);
+        if (formattedProduct.isShowcase && productForm.featuredPosition) {
+          const baseSlugs = getOrderedFeaturedSlugs(showcaseProducts, featuredOrder);
+          const nextSlugs = moveFeaturedSlugToPosition(
+            baseSlugs,
+            generatedSlug,
+            productForm.featuredPosition
+          );
+          await updateFeaturedOrder(nextSlugs);
+        }
         showToast(`Added "${formattedProduct.name}" to ${productForm.category}.`);
       }
 
@@ -560,6 +651,46 @@ const AdminDashboard = () => {
       showToast('Could not update featured status.', 'error');
     } finally {
       setTogglingSlug(null);
+    }
+  };
+
+  const handleMoveFeaturedPosition = async (prod, targetSerialNo) => {
+    const currentSlugs = getOrderedFeaturedSlugs(showcaseProducts, featuredOrder);
+    const nextSlugs = moveFeaturedSlugToPosition(currentSlugs, prod.slug, targetSerialNo);
+    const newPos = nextSlugs.indexOf(prod.slug) + 1;
+
+    setIsSavingOrder(true);
+    try {
+      const result = await updateFeaturedOrder(nextSlugs);
+      if (result && result.success === false) {
+        showToast(`Order updated locally, but cloud sync failed: ${result.message}`, 'error');
+      } else {
+        showToast(`Moved "${prod.name}" to Featured #${newPos}.`);
+      }
+    } catch {
+      showToast('Could not update featured order.', 'error');
+    } finally {
+      setIsSavingOrder(false);
+    }
+  };
+
+  const handleCommitFeaturedOrder = async (nextSlugs, draggedSlug) => {
+    setIsSavingOrder(true);
+    try {
+      const result = await updateFeaturedOrder(nextSlugs);
+      const movedProduct = showcaseProducts.find((p) => p.slug === draggedSlug);
+      const newPos = nextSlugs.indexOf(draggedSlug) + 1;
+      if (result && result.success === false) {
+        showToast(`Order updated locally, but cloud sync failed: ${result.message}`, 'error');
+      } else if (movedProduct && newPos > 0) {
+        showToast(`Moved "${movedProduct.name}" to Featured #${newPos}.`);
+      } else {
+        showToast('Featured order updated.');
+      }
+    } catch {
+      showToast('Could not save featured order.', 'error');
+    } finally {
+      setIsSavingOrder(false);
     }
   };
 
@@ -1163,7 +1294,7 @@ const AdminDashboard = () => {
                     }}
                     className='text-xs font-semibold text-[#8a6518] hover:text-[#171412] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap'
                   >
-                    Manage Featured
+                    Manage Featured Order
                     <ArrowRight className='w-3.5 h-3.5' />
                   </button>
                 </div>
@@ -1183,7 +1314,7 @@ const AdminDashboard = () => {
                   </div>
                 ) : (
                   <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
-                    {showcaseProducts.slice(0, 4).map((prod) => (
+                    {showcaseProducts.slice(0, 4).map((prod, idx) => (
                       <div
                         key={prod.slug}
                         className='group flex items-center gap-3.5 p-3 rounded-xl bg-[#faf8f3] border border-[#e8e1d3] hover:border-[#171412]/35 transition-colors'
@@ -1194,11 +1325,11 @@ const AdminDashboard = () => {
                           className='w-14 h-14 rounded-lg'
                         />
                         <div className='min-w-0 flex-1'>
-                          <p className='text-xs font-semibold text-[#171412] truncate'>
-                            {prod.name}
+                          <p className='text-[11px] font-bold text-[#8a6518] tabular-nums'>
+                            #{idx + 1} · {prod.categoryName}
                           </p>
-                          <p className='text-[11px] text-[#7d705c] truncate mt-0.5'>
-                            {prod.categoryName}
+                          <p className='text-xs font-semibold text-[#171412] truncate mt-0.5'>
+                            {prod.name}
                           </p>
                           <button
                             type='button'
@@ -1296,7 +1427,54 @@ const AdminDashboard = () => {
                 </div>
               </div>
 
-              {/* Products Table */}
+              {/* Featured Serial Order Helper Banner */}
+              {featureFilter === 'showcase' && showcaseProducts.length > 0 && (
+                <div className='bg-[#faf8f3] border border-[#e3d9c5] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3'>
+                  <div className='flex items-center gap-2.5'>
+                    <div className='w-8 h-8 rounded-lg bg-[#171412] text-primary flex items-center justify-center shrink-0'>
+                      <Star className='w-4 h-4 fill-primary' />
+                    </div>
+                    <div>
+                      <p className='text-xs font-semibold text-[#171412]'>
+                        Homepage Featured Serial Order ({showcaseProducts.length} items)
+                      </p>
+                      <p className='text-[11px] text-[#6d6252]'>
+                        {selectedCategoryFilter === 'All' && !productSearch.trim()
+                          ? `Drag tiles up or down using the grip handle, type a serial number (1–${showcaseProducts.length}), or use the arrows. Changes save automatically.`
+                          : 'Clear collection and search filters to enable drag-and-drop reordering. Serial numbers and arrows still update global order.'}
+                      </p>
+                    </div>
+                  </div>
+                  {isSavingOrder && (
+                    <span className='inline-flex items-center gap-1.5 text-xs font-medium text-[#8a6518]'>
+                      <Loader2 className='w-3.5 h-3.5 animate-spin' />
+                      Saving order...
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Featured Draggable Tile List OR Standard Products Table */}
+              {featureFilter === 'showcase' ? (
+                <FeaturedReorderList
+                  showcaseProducts={showcaseProducts}
+                  visibleProducts={filteredProducts}
+                  canDrag={selectedCategoryFilter === 'All' && !productSearch.trim()}
+                  isSavingOrder={isSavingOrder}
+                  togglingSlug={togglingSlug}
+                  onClearFilters={() => {
+                    setSelectedCategoryFilter('All');
+                    setFeatureFilter('all');
+                    setProductSearch('');
+                  }}
+                  onToggleShowcase={handleToggleShowcase}
+                  onMovePosition={handleMoveFeaturedPosition}
+                  onCommitOrder={handleCommitFeaturedOrder}
+                  onEdit={handleOpenEditProduct}
+                  onDuplicate={handleOpenDuplicateProduct}
+                  onDelete={requestDeleteProduct}
+                />
+              ) : (
               <div className='bg-white border border-[#e8e1d3] rounded-2xl overflow-hidden'>
                 <div className='overflow-x-auto'>
                   <table className='w-full text-left text-xs sm:text-[13px]'>
@@ -1366,27 +1544,82 @@ const AdminDashboard = () => {
                               {prod.details?.material || 'Genuine Leather'}
                             </td>
                             <td className='py-3 px-4 whitespace-nowrap'>
-                              <button
-                                type='button'
-                                disabled={togglingSlug === prod.slug}
-                                onClick={() => handleToggleShowcase(prod)}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
-                                  prod.isShowcase
-                                    ? 'bg-[#171412] text-primary hover:bg-[#2a2520]'
-                                    : 'bg-[#f5efe4] text-[#6d6252] hover:bg-[#e9e0cf] hover:text-[#171412]'
-                                }`}
-                              >
-                                {togglingSlug === prod.slug ? (
-                                  <Loader2 className='w-3.5 h-3.5 animate-spin' />
-                                ) : (
-                                  <Star
-                                    className={`w-3.5 h-3.5 ${
-                                      prod.isShowcase ? 'fill-primary text-primary' : ''
-                                    }`}
-                                  />
+                              <div className='flex items-center gap-2'>
+                                <button
+                                  type='button'
+                                  disabled={togglingSlug === prod.slug}
+                                  onClick={() => handleToggleShowcase(prod)}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 ${
+                                    prod.isShowcase
+                                      ? 'bg-[#171412] text-primary hover:bg-[#2a2520]'
+                                      : 'bg-[#f5efe4] text-[#6d6252] hover:bg-[#e9e0cf] hover:text-[#171412]'
+                                  }`}
+                                >
+                                  {togglingSlug === prod.slug ? (
+                                    <Loader2 className='w-3.5 h-3.5 animate-spin' />
+                                  ) : (
+                                    <Star
+                                      className={`w-3.5 h-3.5 ${
+                                        prod.isShowcase ? 'fill-primary text-primary' : ''
+                                      }`}
+                                    />
+                                  )}
+                                  <span>{prod.isShowcase ? 'Featured' : 'Standard'}</span>
+                                </button>
+
+                                {prod.isShowcase && featuredPositionMap.has(prod.slug) && (
+                                  <div className='flex items-center gap-1'>
+                                    <FeaturedPositionInput
+                                      position={featuredPositionMap.get(prod.slug)}
+                                      max={showcaseProducts.length}
+                                      disabled={isSavingOrder}
+                                      productName={prod.name}
+                                      onCommit={(nextPos) =>
+                                        handleMoveFeaturedPosition(prod, nextPos)
+                                      }
+                                    />
+                                    <div className='flex flex-col'>
+                                      <button
+                                        type='button'
+                                        disabled={
+                                          isSavingOrder ||
+                                          featuredPositionMap.get(prod.slug) <= 1
+                                        }
+                                        onClick={() =>
+                                          handleMoveFeaturedPosition(
+                                            prod,
+                                            featuredPositionMap.get(prod.slug) - 1
+                                          )
+                                        }
+                                        aria-label={`Move ${prod.name} earlier`}
+                                        title='Move up in Featured order'
+                                        className='p-0.5 rounded text-[#6d6252] hover:bg-[#f5efe4] hover:text-[#171412] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer'
+                                      >
+                                        <ArrowUp className='w-3 h-3' />
+                                      </button>
+                                      <button
+                                        type='button'
+                                        disabled={
+                                          isSavingOrder ||
+                                          featuredPositionMap.get(prod.slug) >=
+                                            showcaseProducts.length
+                                        }
+                                        onClick={() =>
+                                          handleMoveFeaturedPosition(
+                                            prod,
+                                            featuredPositionMap.get(prod.slug) + 1
+                                          )
+                                        }
+                                        aria-label={`Move ${prod.name} later`}
+                                        title='Move down in Featured order'
+                                        className='p-0.5 rounded text-[#6d6252] hover:bg-[#f5efe4] hover:text-[#171412] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer'
+                                      >
+                                        <ArrowDown className='w-3 h-3' />
+                                      </button>
+                                    </div>
+                                  </div>
                                 )}
-                                <span>{prod.isShowcase ? 'Featured' : 'Standard'}</span>
-                              </button>
+                              </div>
                             </td>
                             <td className='py-3 px-4 whitespace-nowrap'>
                               <div className='flex items-center justify-end gap-1'>
@@ -1436,6 +1669,7 @@ const AdminDashboard = () => {
                   </table>
                 </div>
               </div>
+              )}
             </div>
           )}
 
@@ -1957,6 +2191,7 @@ const AdminDashboard = () => {
         onSave={handleSaveProduct}
         onClose={() => setIsProductModalOpen(false)}
         onNotify={showToast}
+        featuredCount={showcaseProducts.length}
       />
 
       {/* In-App Confirmation Dialog */}
