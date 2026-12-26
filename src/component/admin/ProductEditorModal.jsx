@@ -59,16 +59,10 @@ export default function ProductEditorModal({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const handleKey = (e) => {
-      if (e.key === 'Escape' && !isSaving && !isAiBusy) onClose();
-    };
-    window.addEventListener('keydown', handleKey);
-
     return () => {
       document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
     };
-  }, [open, isSaving, isAiBusy, onClose]);
+  }, [open]);
 
   const handleAiDescription = async (mode) => {
     setAiError('');
@@ -177,15 +171,11 @@ export default function ProductEditorModal({
       : 'Complete the details below to publish a new leather product.';
 
   return (
-    <div
-      className='fixed inset-0 z-[60] bg-[#12100d]/72 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6'
-      onClick={() => !isSaving && onClose()}
-    >
+    <div className='fixed inset-0 z-[60] bg-[#12100d]/72 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6'>
       <div
         role='dialog'
         aria-modal='true'
         aria-labelledby='product-editor-title'
-        onClick={(e) => e.stopPropagation()}
         className='w-full max-w-3xl max-h-[92vh] bg-white border border-[#e8e1d3] rounded-2xl shadow-[0_32px_70px_-24px_rgba(18,16,13,0.5)] flex flex-col overflow-hidden'
       >
         {/* Modal Header */}
